@@ -1,0 +1,116 @@
+.todo-form {
+  background: var(--color-surface);
+  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  animation: fadeSlideIn 0.4s var(--ease-spring);
+}
+
+/* Arco Form overrides */
+.todo-form .arco-form-item {
+  margin-bottom: 0 !important;
+  flex-wrap: nowrap !important;
+}
+
+/* Label column — fixed width, left-aligned */
+.todo-form .arco-form-label-item {
+  flex: 0 0 auto !important;
+  width: 5.5rem !important;
+  min-width: 5.5rem !important;
+  max-width: 5.5rem !important;
+  padding-right: 0.5rem !important;
+  text-align: left !important;
+}
+
+.todo-form .arco-form-label-item .arco-form-label {
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Input column — fills remaining space */
+.todo-form .arco-form-item-wrapper {
+  flex: 1 !important;
+  min-width: 0 !important;
+  width: auto !important;
+}
+
+.todo-form .arco-input {
+  border-radius: var(--radius-sm) !important;
+  border-color: var(--color-border) !important;
+  font-family: inherit !important;
+  font-size: 0.9rem !important;
+  transition: border-color 0.2s, box-shadow 0.2s !important;
+}
+
+.todo-form .arco-input:focus {
+  border-color: var(--color-accent) !important;
+  box-shadow: 0 0 0 3px var(--color-accent-subtle) !important;
+}
+
+.todo-form .arco-select {
+  border-radius: var(--radius-sm) !important;
+  font-family: inherit !important;
+}
+
+.todo-form .arco-select-view {
+  border-color: var(--color-border) !important;
+}
+
+.todo-form .arco-picker {
+  border-radius: var(--radius-sm) !important;
+  border-color: var(--color-border) !important;
+  font-family: inherit !important;
+  width: 100% !important;
+}
+
+.todo-form .arco-picker-focused {
+  border-color: var(--color-accent) !important;
+  box-shadow: 0 0 0 3px var(--color-accent-subtle) !important;
+}
+
+/* Submit Button */
+.todo-form .arco-btn-primary {
+  border-radius: var(--radius-sm) !important;
+  height: 40px !important;
+  font-size: 0.9rem !important;
+  font-family: inherit !important;
+  font-weight: 600 !important;
+  background: var(--color-accent) !important;
+  border-color: var(--color-accent) !important;
+  transition: transform 0.2s var(--ease-smooth), box-shadow 0.2s !important;
+  letter-spacing: 0.01em;
+}
+
+.todo-form .arco-btn-primary:hover {
+  background: var(--color-accent-hover) !important;
+  border-color: var(--color-accent-hover) !important;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.todo-form .arco-btn-primary:active {
+  transform: scale(0.98) !important;
+}
+
+/* Form spacing */
+.todo-form .arco-form-item:nth-child(2) {
+  padding-top: 0.6rem;
+}
+
+.todo-form .arco-form-item:nth-child(3) {
+  padding-top: 0.6rem;
+}
+
+.todo-form .arco-form-item:last-child {
+  padding-top: 1rem;
+}
