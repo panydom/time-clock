@@ -34,6 +34,12 @@ function App() {
 
     // 监听系统通知点击事件，跳转到指定待办
     useEffect(() => {
+        // 安全检查：确保window.electron存在
+        if (!window.electron) {
+            console.warn('window.electron is not available');
+            return;
+        }
+
         if (window.electron.onFocusTodo) {
             const cleanup = window.electron.onFocusTodo((todoId) => {
                 setFilter('all');
@@ -47,19 +53,52 @@ function App() {
     }, []);
 
     const handleAddTodo = async (todoData) => {
-        // 检查任务名称是否重复（不区分大小写）
-        const isDuplicate = todos.some(
-            t => t.title && typeof t.title === 'string' &&
-                t.title.trim().toLowerCase() === todoData.title.trim().toLowerCase()
-        );
-        if (isDuplicate) {
-            setToast({ type: 'warning', message: '待办事项名称已存在，请使用其他名称' });
+        try {
+            // 检查任务名称是否重复（不区分大小写）
+            const isDuplicate = todos.some(
+                t => t.title && typeof t.title === 'string' &&
+                    t.title.trim().toLowerCase() === todoData.title.trim().toLowerCase()
+            );
+            if (isDuplicate) {
+                setToast({ type: 'warning', message: '待办事项名称已存在，请使用其他名称' });
+                return false;
+            }
+
+            // addTodo 返回新创建的待办对象（成功）或 undefined（失败）
+            const result = await addTodo(todoData);
+
+            if (!result) {
+                setToast({
+                    type: 'error',
+                    message: '添加待办事项失败，请检查网络连接或稍后重试'
+                });
+                return false;
+            }
+
+            return true;
+        } catch (error) {
+            console.error('添加待办事项出错:', error);
+
+            // 显示具体的错误信息
+            let errorMessage = '添加待办事项失败';
+
+            if (error.message) {
+                if (error.message.includes('Electron API not available')) {
+                    errorMessage = '应用未正确初始化，请刷新页面重试';
+                } else if (error.message.includes('timeout')) {
+                    errorMessage = '操作超时，请检查网络连接';
+                } else {
+                    errorMessage = `添加失败：${error.message}`;
+                }
+            }
+
+            setToast({
+                type: 'error',
+                message: errorMessage
+            });
+
             return false;
         }
-
-        // addTodo 返回新创建的待办对象（成功）或 undefined（失败）
-        const result = await addTodo(todoData);
-        return !!result;
     };
 
     const handleDeleteTodo = (id) => {
@@ -147,6 +186,23 @@ function App() {
         return () => clearTimeout(timer);
     }, [toast]);
 
+    // 打开日志相关
+    const handleOpenLogFile = async (type) => {
+        try {
+            if (window.electron && window.electron.openLogFile) {
+                const result = await window.electron.openLogFile(type);
+                if (result.success) {
+                    setToast({ type: 'info', message: '正在打开日志文件...' });
+                } else {
+                    setToast({ type: 'error', message: `打开失败: ${result.error}` });
+                }
+            }
+        } catch (error) {
+            console.error('打开日志失败', error);
+            setToast({ type: 'error', message: `打开失败: ${error.message}` });
+        }
+    };
+
     return (
         <div className="App">
             <header className="App-header">
@@ -156,6 +212,29 @@ function App() {
                         <p className="time">{time.toLocaleTimeString('zh-CN')}</p>
                         <p className="date">{time.toLocaleDateString('zh-CN')}</p>
                     </div>
+                    <div className="log-buttons">
+                        <button
+                            className="log-btn"
+                            onClick={() => handleOpenLogFile('main')}
+                            title="打开主日志文件"
+                        >
+                            查看日志
+                        </button>
+                        <button
+                            className="log-btn"
+                            onClick={() => handleOpenLogFile('error')}
+                            title="打开错误日志文件"
+                        >
+                            错误日志
+                        </button>
+                        <button
+                            className="log-btn"
+                            onClick={() => handleOpenLogFile('dir')}
+                            title="打开日志目录"
+                        >
+                            日志目录
+                        </button>
+                    </div>
                 </div>
             </header>
 
@@ -164,12 +243,12 @@ function App() {
                     <span className="toast-icon">
                         {toast.type === 'warning' ? (
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M12 9v4"/><path d="M12 17h.01"/>
-                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                                <path d="M12 9v4" /><path d="M12 17h.01" />
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
                             </svg>
                         ) : (
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+                                <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
                             </svg>
                         )}
                     </span>
@@ -189,11 +268,11 @@ function App() {
                     >
                         {leftPanelCollapsed ? (
                             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="9 18 15 12 9 6"/>
+                                <polyline points="9 18 15 12 9 6" />
                             </svg>
                         ) : (
                             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="15 18 9 12 15 6"/>
+                                <polyline points="15 18 9 12 15 6" />
                             </svg>
                         )}
                     </button>
@@ -217,10 +296,10 @@ function App() {
                         </div>
                         <div className="search-row">
                             <span className="search-icon">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
-                            </svg>
-                        </span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+                                </svg>
+                            </span>
                             <input
                                 className="search-input"
                                 type="text"
@@ -231,7 +310,7 @@ function App() {
                             {searchQuery && (
                                 <button className="search-clear" onClick={() => setSearchQuery('')}>
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M18 6L6 18"/><path d="M6 6l12 12"/>
+                                        <path d="M18 6L6 18" /><path d="M6 6l12 12" />
                                     </svg>
                                 </button>
                             )}
@@ -243,6 +322,12 @@ function App() {
                             <div className="loading">
                                 <div className="loading-bar"><div className="loading-bar-inner" /></div>
                                 <span className="loading-text">加载中...</span>
+                            </div>
+                        ) : filteredTodos.length === 0 ? (
+                            <div className="empty-state">
+                                <div className="empty-icon">📝</div>
+                                <p className="empty-title">暂无待办事项</p>
+                                <p className="empty-description">点击左侧"创建待办事项"开始添加</p>
                             </div>
                         ) : (
                             <TodoList
@@ -285,4 +370,115 @@ function App() {
     );
 }
 
-export default App;
+// 全局错误边界组件
+class AppErrorBoundary extends React.Component {
+    constructor(props) {
+        super(props);
+        this.state = { hasError: false, error: null, errorInfo: null };
+    }
+
+    static getDerivedStateFromError(error) {
+        return { hasError: true };
+    }
+
+    componentDidCatch(error, errorInfo) {
+        this.setState({
+            error: error,
+            errorInfo: errorInfo
+        });
+
+        // 记录错误到控制台
+        console.error('应用级错误:', error);
+        console.error('组件堆栈:', errorInfo.componentStack);
+
+        // 这里可以添加错误上报逻辑
+        // 例如: reportErrorToService(error, errorInfo);
+    }
+
+    handleRetry = () => {
+        // 清除错误状态，重新渲染
+        this.setState({ hasError: false, error: null, errorInfo: null });
+
+        // 如果是严重错误，也可以重新加载页面
+        if (this.state.error && this.state.error.message.includes('fatal')) {
+            window.location.reload();
+        }
+    }
+
+    render() {
+        if (this.state.hasError) {
+            return (
+                <div className="app-error-boundary">
+                    <div className="app-error-content">
+                        <div className="app-error-icon">🚨</div>
+                        <h1>应用遇到问题</h1>
+                        <p className="app-error-message">
+                            抱歉，应用程序遇到了一个错误，导致无法正常运行。
+                        </p>
+
+                        {/* 总是显示具体的错误信息 */}
+                        {this.state.error && (
+                            <div className="app-error-details">
+                                <h3>错误详情:</h3>
+                                <div className="app-error-main">
+                                    <strong>错误类型:</strong> {this.state.error.name || '未知错误'}
+                                </div>
+                                <div className="app-error-main">
+                                    <strong>错误信息:</strong> {this.state.error.message || '未提供错误信息'}
+                                </div>
+
+                                {this.state.error.stack && (
+                                    <details className="app-error-stack-details">
+                                        <summary>查看错误堆栈</summary>
+                                        <pre className="app-error-stack">
+                                            {this.state.error.stack}
+                                        </pre>
+                                    </details>
+                                )}
+
+                                {this.state.errorInfo?.componentStack && (
+                                    <details className="app-error-stack-details">
+                                        <summary>查看组件堆栈</summary>
+                                        <pre className="app-error-stack">
+                                            {this.state.errorInfo.componentStack}
+                                        </pre>
+                                    </details>
+                                )}
+                            </div>
+                        )}
+
+                        <div className="app-error-actions">
+                            <button
+                                className="app-error-retry"
+                                onClick={this.handleRetry}
+                            >
+                                重试应用
+                            </button>
+                            <button
+                                className="app-error-reload"
+                                onClick={() => window.location.reload()}
+                            >
+                                刷新页面
+                            </button>
+                        </div>
+
+                        <p className="app-error-help">
+                            如果问题持续存在，请联系技术支持或检查控制台获取更多信息。
+                        </p>
+                    </div>
+                </div>
+            );
+        }
+
+        return this.props.children;
+    }
+}
+
+// 包装App组件
+const AppWithErrorBoundary = () => (
+    <AppErrorBoundary>
+        <App />
+    </AppErrorBoundary>
+);
+
+export default AppWithErrorBoundary;

@@ -8,27 +8,50 @@ export function TodoForm({ onSubmit }) {
     const [title, setTitle] = useState('');
     const [reminderTime, setReminderTime] = useState(null);
     const [repeat, setRepeat] = useState('none');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState(null);
 
     const handleSubmit = async () => {
+        // 清除之前的错误
+        setError(null);
+
         if (!title.trim() || !reminderTime) {
-            alert('请填写完整信息');
+            setError('请填写完整信息');
             return;
         }
 
-        // 将 Dayjs 对象转为原生 Date，确保通过 IPC 时能正确序列化
-        const date = reminderTime ? new Date(reminderTime) : null;
+        // 检查标题长度
+        if (title.trim().length > 100) {
+            setError('待办事项标题不能超过100个字符');
+            return;
+        }
 
-        // 仅当创建成功后才清除表单数据（失败时保留，如重名提示后用户可修改）
-        const success = await onSubmit({
-            title: title.trim(),
-            reminderTime: date,
-            repeat: repeat === 'none' ? null : repeat,
-        });
+        setLoading(true);
 
-        if (success) {
-            setTitle('');
-            setReminderTime(null);
-            setRepeat('none');
+        try {
+            // 将 Dayjs 对象转为原生 Date，确保通过 IPC 时能正确序列化
+            const date = reminderTime ? new Date(reminderTime) : null;
+
+            // 仅当创建成功后才清除表单数据（失败时保留，如重名提示后用户可修改）
+            const success = await onSubmit({
+                title: title.trim(),
+                reminderTime: date,
+                repeat: repeat === 'none' ? null : repeat,
+            });
+
+            if (success) {
+                setTitle('');
+                setReminderTime(null);
+                setRepeat('none');
+            } else {
+                // 父组件会处理具体的错误信息
+                setError('添加失败，请检查输入信息');
+            }
+        } catch (error) {
+            console.error('表单提交出错:', error);
+            setError(`提交失败: ${error.message || '未知错误'}`);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -79,8 +102,21 @@ export function TodoForm({ onSubmit }) {
                     </Select>
                 </Form.Item>
 
-                <Button type="primary" htmlType="submit" style={{ width: '100%', marginTop: 24 }}>
-                    添加待办事项
+                {error && (
+                    <div className="form-error-message">
+                        <span className="error-icon">⚠️</span>
+                        <span className="error-text">{error}</span>
+                    </div>
+                )}
+
+                <Button
+                    type="primary"
+                    htmlType="submit"
+                    style={{ width: '100%', marginTop: 24 }}
+                    loading={loading}
+                    disabled={loading}
+                >
+                    {loading ? '添加中...' : '添加待办事项'}
                 </Button>
             </Form>
         </ConfigProvider>

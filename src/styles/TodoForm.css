@@ -114,3 +114,61 @@
 .todo-form .arco-form-item:last-child {
   padding-top: 1rem;
 }
+
+/* 表单错误消息 */
+.form-error-message {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-danger-subtle);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  color: var(--color-danger);
+  font-size: 0.85rem;
+  animation: fadeSlideIn 0.3s ease;
+}
+
+.form-error-message .error-icon {
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.form-error-message .error-text {
+  flex: 1;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+/* 输入错误状态 */
+.todo-form .arco-input-error,
+.todo-form .arco-select-view-error,
+.todo-form .arco-picker-error {
+  border-color: var(--color-danger) !important;
+}
+
+.todo-form .arco-input-error:focus,
+.todo-form .arco-select-view-error:focus,
+.todo-form .arco-picker-error:focus {
+  box-shadow: 0 0 0 3px var(--color-danger-subtle) !important;
+}
+
+/* 加载状态 */
+.todo-form .arco-btn-loading {
+  opacity: 0.8;
+  cursor: not-allowed;
+}
+
+/* 动画 */
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -20,4 +20,8 @@ contextBridge.exposeInMainWorld('electron', {
         ipcRenderer.on('todo-updated', handler);
         return () => ipcRenderer.removeListener('todo-updated', handler);
     },
+    // 打开日志文件
+    openLogFile: (type) => ipcRenderer.invoke('open-log-file', type),
+    // 获取日志文件路径
+    getLogPaths: () => ipcRenderer.invoke('get-log-paths'),
 });

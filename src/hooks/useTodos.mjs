@@ -5,6 +5,7 @@ const STORAGE_KEY = 'todos';
 export function useTodos() {
     const [todos, setTodos] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [initialLoadComplete, setInitialLoadComplete] = useState(false);
 
     useEffect(() => {
         loadTodos();
@@ -12,7 +13,7 @@ export function useTodos() {
 
     // 监听主进程推送的待办更新（如周期任务的提醒时间自动刷新）
     useEffect(() => {
-        if (!window.electron.onTodoUpdated) return;
+        if (!window.electron || !window.electron.onTodoUpdated) return;
         const cleanup = window.electron.onTodoUpdated((updatedTodo) => {
             setTodos(prev => {
                 const newTodos = prev.map(t =>
@@ -36,29 +37,55 @@ export function useTodos() {
 
     const loadTodos = useCallback(async () => {
         try {
-            const data = await window.electron.getTodos();
+            // 检查electron API是否可用
+            if (!window.electron || !window.electron.getTodos) {
+                console.warn('Electron API not available, falling back to localStorage');
+                throw new Error('Electron API not available');
+            }
+
+            // 添加超时机制，防止长时间等待
+            const timeoutPromise = new Promise((_, reject) => {
+                setTimeout(() => reject(new Error('加载超时')), 3000);
+            });
+
+            const data = await Promise.race([
+                window.electron.getTodos(),
+                timeoutPromise
+            ]);
 
             if (data && data.length > 0) {
                 setTodos(data);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                setInitialLoadComplete(true);
                 return;
             }
 
             const stored = localStorage.getItem(STORAGE_KEY);
-            if (!stored) return;
+            if (!stored) {
+                setInitialLoadComplete(true);
+                return;
+            }
 
             const parsed = JSON.parse(stored);
-            if (!parsed.length) return;
+            if (!parsed.length) {
+                setInitialLoadComplete(true);
+                return;
+            }
 
             const updated = await window.electron.replaceTodos(parsed);
             setTodos(updated);
+            setInitialLoadComplete(true);
         } catch (error) {
             console.error('加载待办事项失败:', error);
             try {
                 const stored = localStorage.getItem(STORAGE_KEY);
-                if (stored) setTodos(JSON.parse(stored));
+                if (stored) {
+                    setTodos(JSON.parse(stored));
+                }
             } catch (e) {
                 console.error('从 localStorage 读取失败:', e);
+            } finally {
+                setInitialLoadComplete(true);
             }
         } finally {
             setLoading(false);
@@ -66,9 +93,28 @@ export function useTodos() {
     }, []);
 
     const addTodo = useCallback(async (todo) => {
-
         try {
+            // 检查electron API是否可用
+            if (!window.electron || !window.electron.addTodo) {
+                console.error('Electron API not available for addTodo');
+                throw new Error('Electron API not available - 无法添加待办事项');
+            }
+
+            // 验证待办数据
+            if (!todo || !todo.title || !todo.title.trim()) {
+                throw new Error('待办事项标题不能为空');
+            }
+
+            if (!todo.reminderTime || isNaN(new Date(todo.reminderTime).getTime())) {
+                throw new Error('提醒时间无效');
+            }
+
             const newTodo = await window.electron.addTodo(todo);
+
+            if (!newTodo) {
+                throw new Error('添加待办事项失败，服务器未返回数据');
+            }
+
             // 新待办插入到最前面，已有项依次后移
             setTodos(prev => {
                 const shifted = prev.map(t => ({ ...t, sortOrder: (t.sortOrder ?? 0) + 1 }));
@@ -76,9 +122,13 @@ export function useTodos() {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
                 return updated;
             });
+
+            console.log('成功添加待办事项:', newTodo.title);
             return newTodo;
         } catch (error) {
             console.error('添加待办事项失败:', error);
+            // 重新抛出错误，让调用者可以处理
+            throw error;
         }
     }, []);
 
@@ -125,11 +175,12 @@ export function useTodos() {
 
     return {
         todos: sortedTodos,
-        loading,
+        loading: loading && !initialLoadComplete,
         addTodo,
         deleteTodo,
         updateTodo,
         reorderTodos,
         loadTodos,
+        initialLoadComplete,
     };
 }

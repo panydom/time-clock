@@ -1,98 +1,93 @@
 {
-  "name": "time-clock",
-  "version": "0.0.1",
-  "description": "待办事项提醒应用",
-  "main": "main.js",
-  "homepage": "./",
-  "scripts": {
-    "start": "electron .",
-    "dev": "concurrently \"npm run react-start\" \"wait-on http://localhost:3788 && electron .\"",
-    "react-start": "rspack dev",
-    "react-build": "rspack build",
-    "react-preview": "rspack preview",
-    "clean": "if exist dist rmdir /s /q dist || powershell -Command \"Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue\"",
-    "build": "npm run clean && npm run react-build && electron-builder",
-    "build:win": "npm run clean && npm run react-build && electron-builder --win",
-    "build:mac": "npm run clean && npm run react-build && electron-builder --mac",
-    "build:linux": "npm run clean && npm run react-build && electron-builder --linux",
-    "build:all": "npm run clean && npm run react-build && electron-builder --win --mac --linux"
-  },
-  "build": {
-    "productName": "待办事项提醒",
-    "appId": "com.example.timeclock",
-    "files": [
-      "dist/**/*",
-      "main.js",
-      "package.json",
-      "public/**/*"
-    ],
-    "directories": {
-      "output": "dist"
+    "name": "time-clock",
+    "version": "0.0.1",
+    "description": "待办事项提醒应用",
+    "main": "main.js",
+    "homepage": "./",
+    "scripts": {
+        "start": "electron .",
+        "dev": "concurrently \"npm run react-start\" \"wait-on http://localhost:3788 && electron .\"",
+        "react-start": "rspack dev",
+        "react-build": "rspack build",
+        "react-preview": "rspack preview",
+        "clean": "if exist dist rmdir /s /q dist || powershell -Command \"Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue\"",
+        "build": "npm run clean && npm run react-build && electron-builder",
+        "build:win": "npm run clean && npm run react-build && electron-builder --win",
+        "build:mac": "npm run clean && npm run react-build && electron-builder --mac",
+        "build:linux": "npm run clean && npm run react-build && electron-builder --linux",
+        "build:all": "npm run clean && npm run react-build && electron-builder --win --mac --linux"
     },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "待办事项提醒",
-      "installerIcon": "public/icon.png",
-      "uninstallerIcon": "public/icon.png",
-      "installerHeaderIcon": "public/icon.png",
-      "license": "LICENSE"
+    "build": {
+        "productName": "TimeClock",
+        "appId": "com.example.timeclock",
+        "files": [
+            "dist/**/*",
+            "main.js",
+            "package.json",
+            "public/**/*"
+        ],
+        "directories": {
+            "output": "dist"
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true,
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "shortcutName": "TimeClock",
+            "license": "LICENSE"
+        },
+        "win": {
+            "target": [
+                {
+                    "target": "nsis",
+                    "arch": [
+                        "x64"
+                    ]
+                }
+            ],
+            "icon": "public/icon.png"
+        },
+        "mac": {},
+        "linux": {}
     },
-    "win": {
-      "icon": "public/icon.png",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "commonjs",
+    "dependencies": {
+        "@arco-design/web-react": "^2.66.15",
+        "@dnd-kit/core": "^6.3.1",
+        "@dnd-kit/sortable": "^10.0.0",
+        "core-js": "^3.33.0",
+        "electron-is-dev": "^2.0.0",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3"
     },
-    "mac": {
-      "icon": "public/icon.png"
+    "devDependencies": {
+        "@rspack/cli": "^1.7.4",
+        "@rspack/core": "^1.7.4",
+        "@rspack/plugin-react-refresh": "^1.6.0",
+        "@types/react": "^19.2.8",
+        "@types/react-dom": "^19.2.3",
+        "concurrently": "^8.2.2",
+        "electron": "^40.1.0",
+        "electron-builder": "^24.6.4",
+        "electron-is-dev": "^3.0.1",
+        "react-refresh": "^0.18.0",
+        "wait-on": "^7.0.1",
+        "winston": "^3.19.0"
     },
-    "linux": {
-      "icon": "public/icon.png"
+    "browserslist": {
+        "production": [
+            ">0.2%",
+            "not dead",
+            "not op_mini all"
+        ],
+        "development": [
+            "last 1 chrome version",
+            "last 1 firefox version",
+            "last 1 safari version"
+        ]
     }
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "@arco-design/web-react": "^2.66.15",
-    "@dnd-kit/core": "^6.3.1",
-    "@dnd-kit/sortable": "^10.0.0",
-    "core-js": "^3.33.0",
-    "electron-is-dev": "^2.0.0",
-    "react": "^19.2.3",
-    "react-dom": "^19.2.3"
-  },
-  "devDependencies": {
-    "@rspack/cli": "^1.7.4",
-    "@rspack/core": "^1.7.4",
-    "@rspack/plugin-react-refresh": "^1.6.0",
-    "@types/react": "^19.2.8",
-    "@types/react-dom": "^19.2.3",
-    "concurrently": "^8.2.2",
-    "electron": "^40.1.0",
-    "electron-builder": "^24.6.4",
-    "react-refresh": "^0.18.0",
-    "wait-on": "^7.0.1"
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  }
 }

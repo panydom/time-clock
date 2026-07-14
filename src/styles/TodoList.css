@@ -9,15 +9,41 @@
   animation: fadeSlideIn 0.35s var(--ease-spring) both;
 }
 
-.todo-item-wrapper:nth-child(1) { animation-delay: 0s; }
-.todo-item-wrapper:nth-child(2) { animation-delay: 0.04s; }
-.todo-item-wrapper:nth-child(3) { animation-delay: 0.08s; }
-.todo-item-wrapper:nth-child(4) { animation-delay: 0.12s; }
-.todo-item-wrapper:nth-child(5) { animation-delay: 0.16s; }
-.todo-item-wrapper:nth-child(6) { animation-delay: 0.2s; }
-.todo-item-wrapper:nth-child(7) { animation-delay: 0.24s; }
-.todo-item-wrapper:nth-child(8) { animation-delay: 0.28s; }
-.todo-item-wrapper:nth-child(n+9) { animation-delay: 0.32s; }
+.todo-item-wrapper:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.todo-item-wrapper:nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+.todo-item-wrapper:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.todo-item-wrapper:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+.todo-item-wrapper:nth-child(5) {
+  animation-delay: 0.16s;
+}
+
+.todo-item-wrapper:nth-child(6) {
+  animation-delay: 0.2s;
+}
+
+.todo-item-wrapper:nth-child(7) {
+  animation-delay: 0.24s;
+}
+
+.todo-item-wrapper:nth-child(8) {
+  animation-delay: 0.28s;
+}
+
+.todo-item-wrapper:nth-child(n+9) {
+  animation-delay: 0.32s;
+}
 
 /* ==============================================
    Empty State
@@ -69,9 +95,9 @@
   border-left: 3px solid var(--color-accent);
   box-shadow: var(--shadow-sm);
   transition: transform 0.2s var(--ease-smooth),
-              box-shadow 0.2s var(--ease-smooth),
-              border-color 0.2s ease,
-              background 0.2s ease;
+    box-shadow 0.2s var(--ease-smooth),
+    border-color 0.2s ease,
+    background 0.2s ease;
   position: relative;
 }
 
@@ -382,4 +408,151 @@
     flex-direction: column;
     gap: 0.25rem;
   }
+}
+
+/* ==============================================
+   Error Boundaries
+   ============================================== */
+
+/* TodoList整体错误回退样式 */
+.todo-list-error-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+  text-align: center;
+  gap: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin-top: 1rem;
+}
+
+.todo-list-error-fallback .error-icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--color-warning);
+}
+
+.todo-list-error-fallback h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.todo-list-error-fallback p {
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+  max-width: 300px;
+  line-height: 1.4;
+}
+
+.error-retry-btn {
+  margin-top: 1rem;
+  padding: 0.5rem 1.25rem;
+  background: var(--color-accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-smooth);
+}
+
+.error-retry-btn:hover {
+  background: var(--color-accent-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.error-retry-btn:active {
+  transform: translateY(0);
+}
+
+/* 单个待办项错误回退样式 */
+.todo-item-error-fallback {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background: var(--color-surface);
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-danger-border);
+  border-left: 3px solid var(--color-danger);
+  box-shadow: var(--shadow-sm);
+}
+
+.todo-item-error-fallback .error-icon {
+  font-size: 1.25rem;
+  color: var(--color-danger);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.todo-item-error-fallback .error-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.todo-item-error-fallback h4 {
+  margin: 0 0 0.5rem 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+.todo-item-error-fallback .error-title {
+  margin: 0 0 0.25rem 0;
+  font-size: 0.85rem;
+  color: var(--color-text);
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+.todo-item-error-fallback .error-message {
+  margin: 0 0 0.75rem 0;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.todo-item-error-fallback .error-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.error-action-btn {
+  padding: 0.3rem 0.75rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.error-action-btn:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* 通用错误边界回退 */
+.error-boundary-fallback {
+  padding: 1rem;
+  background: var(--color-danger-subtle);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  color: var(--color-danger);
+  font-size: 0.85rem;
+}
+
+.error-boundary-fallback h3 {
+  margin: 0 0 0.25rem 0;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
