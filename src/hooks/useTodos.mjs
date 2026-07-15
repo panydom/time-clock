@@ -11,6 +11,29 @@ export function useTodos() {
         loadTodos();
     }, []);
 
+    // 轻量同步函数（用于实时双向同步，不包含 localStorage 回退逻辑）
+    const syncTodos = useCallback(async () => {
+        try {
+            if (!window.electron?.getTodos) return;
+            const data = await window.electron.getTodos();
+            if (data) {
+                setTodos(data);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            }
+        } catch (e) {
+            console.error('同步待办失败:', e);
+        }
+    }, []);
+
+    // 监听主进程推送的待办数据变更通知（实时双向同步）
+    useEffect(() => {
+        if (!window.electron || !window.electron.onTodosChanged) return;
+        const cleanup = window.electron.onTodosChanged(() => {
+            syncTodos();
+        });
+        return cleanup;
+    }, [syncTodos]);
+
     // 监听主进程推送的待办更新（如周期任务的提醒时间自动刷新）
     useEffect(() => {
         if (!window.electron || !window.electron.onTodoUpdated) return;

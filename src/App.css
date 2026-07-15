@@ -1028,6 +1028,47 @@
     gap: 0.5rem;
 }
 
+.compact-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0.4rem 0.85rem;
+    background: var(--color-accent-subtle);
+    color: var(--color-accent);
+    border: 1px solid var(--color-accent-border);
+    border-radius: var(--radius-md);
+    font-size: 0.8rem;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.compact-btn:hover {
+    background: var(--color-accent);
+    color: #fff;
+    border-color: var(--color-accent);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+.compact-btn:active {
+    transform: scale(0.97);
+}
+
+.compact-btn svg {
+    flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+    .compact-btn {
+        flex: 1;
+        min-width: 80px;
+        justify-content: center;
+    }
+}
+
 .log-btn {
     padding: 0.4rem 0.9rem;
     background: var(--color-bg);

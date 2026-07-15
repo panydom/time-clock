@@ -7,6 +7,7 @@ const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./lo
 const isDev = !app.isPackaged;
 
 let mainWindow;
+let compactWindow = null;
 let tray = null;
 let todos = [];
 let reminderTimers = {}; // todoId → setTimeout ID
@@ -62,15 +63,14 @@ function createWindow() {
         mainWindow.webContents.openDevTools();
     }
 
-    // 拦截窗口关闭事件，改为询问用户
+    // 拦截窗口关闭事件，直接最小化到托盘
     mainWindow.on('close', (event) => {
         // 允许通过 close-app IPC 触发的关闭
         if (mainWindow._forceClose) {
             return;
         }
         event.preventDefault();
-        logger.info('拦截关闭事件，询问用户操作');
-        mainWindow?.webContents.send('show-close-confirm');
+        minimizeToTray();
     });
 
     mainWindow.on('closed', () => {
@@ -80,30 +80,62 @@ function createWindow() {
 }
 
 // ========== 系统托盘（Tray） ==========
+function getCompactLabel() {
+    if (compactWindow && !compactWindow.isDestroyed() && compactWindow.isVisible()) {
+        return '关闭简约窗口';
+    }
+    return '显示简约窗口';
+}
+
+function handleCompactTrayClick() {
+    if (compactWindow && !compactWindow.isDestroyed() && compactWindow.isVisible()) {
+        compactWindow.hide();
+        updateTrayMenu();
+    } else {
+        createCompactWindow();
+    }
+}
+
+function updateTrayMenu() {
+    if (!tray || tray.isDestroyed()) return;
+    const compactLabel = getCompactLabel();
+    const contextMenu = Menu.buildFromTemplate([
+        {
+            label: '显示窗口',
+            click: () => {
+                mainWindow?.show();
+                mainWindow?.focus();
+            }
+        },
+        { type: 'separator' },
+        {
+            label: compactLabel,
+            click: () => {
+                handleCompactTrayClick();
+            }
+        },
+        { type: 'separator' },
+        {
+            label: '退出',
+            click: () => {
+                if (compactWindow && !compactWindow.isDestroyed()) {
+                    compactWindow._forceClose = true;
+                }
+                mainWindow._forceClose = true;
+                app.quit();
+            }
+        }
+    ]);
+    tray.setContextMenu(contextMenu);
+}
+
 function createTray() {
     if (tray) return;
     const iconPath = path.join(__dirname, 'public/icon.png');
     try {
         tray = new Tray(iconPath);
-        const contextMenu = Menu.buildFromTemplate([
-            {
-                label: '显示窗口',
-                click: () => {
-                    mainWindow?.show();
-                    mainWindow?.focus();
-                }
-            },
-            { type: 'separator' },
-            {
-                label: '退出',
-                click: () => {
-                    mainWindow._forceClose = true;
-                    app.quit();
-                }
-            }
-        ]);
         tray.setToolTip('待办事项提醒');
-        tray.setContextMenu(contextMenu);
+        updateTrayMenu();
         tray.on('double-click', () => {
             mainWindow?.show();
             mainWindow?.focus();
@@ -126,6 +158,75 @@ function minimizeToTray() {
     logger.info('最小化到系统托盘');
     createTray();
     mainWindow?.hide();
+}
+
+// ========== 简约窗口（Compact Window） ==========
+function createCompactWindow() {
+    if (compactWindow && !compactWindow.isDestroyed()) {
+        compactWindow.show();
+        compactWindow.focus();
+        updateTrayMenu();
+        return;
+    }
+
+    const compactPath = path.join(__dirname, 'public/compact.html');
+    logger.info('创建简约窗口', { compactPath, exists: fs.existsSync(compactPath) });
+
+    compactWindow = new BrowserWindow({
+        width: 380,
+        height: 520,
+        minWidth: 300,
+        minHeight: 400,
+        icon: path.join(__dirname, 'public/icon.png'),
+        frame: false,
+        transparent: true,
+        resizable: true,
+        alwaysOnTop: true,
+        skipTaskbar: false,
+        show: false,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true,
+        },
+    });
+
+    // 加载简约窗口 HTML
+    compactWindow.loadFile(compactPath);
+
+    compactWindow.once('ready-to-show', () => {
+        compactWindow.show();
+        compactWindow.focus();
+        updateTrayMenu();
+        logger.info('简约窗口已显示');
+    });
+
+    // 拦截关闭事件，改为隐藏（复用窗口，避免反复创建）
+    compactWindow.on('close', (event) => {
+        if (compactWindow._forceClose) {
+            return;
+        }
+        event.preventDefault();
+        compactWindow.hide();
+        updateTrayMenu();
+    });
+
+    compactWindow.on('closed', () => {
+        logger.info('简约窗口已销毁');
+        compactWindow = null;
+        updateTrayMenu();
+    });
+}
+
+// ========== 数据变更广播（实时同步到所有窗口） ==========
+function broadcastTodosChanged() {
+    const windows = BrowserWindow.getAllWindows();
+    windows.forEach(win => {
+        if (!win.isDestroyed()) {
+            win.webContents.send('todos-changed');
+        }
+    });
+    logger.debug('已广播 todos-changed 事件', { windowCount: windows.length });
 }
 
 // 检查是否需要提醒（每秒轮询）
@@ -242,10 +343,8 @@ function executeReminder(todo) {
             nextTime
         });
 
-        // 通知渲染进程更新此待办（前端无需刷新即可看到新提醒时间）
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('todo-updated', { ...todo });
-        }
+        // 通知所有窗口同步更新
+        broadcastTodosChanged();
     }
 }
 
@@ -419,6 +518,9 @@ ipcMain.handle('add-todo', (event, todo) => {
             totalTodos: todos.length
         });
 
+        // 广播变更通知到所有窗口
+        broadcastTodosChanged();
+
         // 新创建的任务如果即将到期（< 5s），立即安排精确延时器，不等下一轮轮询
         if (reminderTime) {
             const remainingMs = new Date(reminderTime).getTime() - Date.now();
@@ -485,6 +587,8 @@ ipcMain.handle('replace-todos', (event, newTodos) => {
             newTodos: todos.length
         });
 
+        broadcastTodosChanged();
+
         // 启动时立即检查过期提醒，捕获关闭期间错过的提醒
         checkReminders();
         // 返回更新后的数据（reminded 已同步标记）
@@ -521,6 +625,8 @@ ipcMain.handle('delete-todo', (event, id) => {
             });
         }
 
+        broadcastTodosChanged();
+
         todoLogger.delete(id, success);
         return success;
     } catch (error) {
@@ -554,6 +660,8 @@ ipcMain.handle('update-todo', (event, id, updates) => {
                 todoId: id,
                 updates
             });
+
+            broadcastTodosChanged();
 
             todoLogger.update(id, updates, todo);
             return todo;
@@ -591,6 +699,7 @@ ipcMain.handle('reorder-todos', (event, orderedIds) => {
         });
 
         logger.info('成功重新排序待办事项');
+        broadcastTodosChanged();
         return [...todos];
     } catch (error) {
         logger.error('重新排序待办事项失败', {
@@ -616,15 +725,17 @@ ipcMain.on('window-maximize', () => {
 });
 
 ipcMain.on('window-close', () => {
-    // 拦截，改为通知渲染进程显示确认弹窗
-    if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('show-close-confirm');
-    }
+    // 点击关闭按钮直接最小化到托盘
+    minimizeToTray();
 });
 
 ipcMain.handle('close-app', () => {
     logger.info('用户选择退出应用');
     destroyTray();
+    if (compactWindow && !compactWindow.isDestroyed()) {
+        compactWindow._forceClose = true;
+        compactWindow.close();
+    }
     if (mainWindow) {
         mainWindow._forceClose = true;
         mainWindow.close();
@@ -639,6 +750,53 @@ ipcMain.handle('minimize-to-tray', () => {
 
 ipcMain.handle('window-is-maximized', () => {
     return mainWindow?.isMaximized() ?? false;
+});
+
+// ========== 简约窗口 IPC ==========
+ipcMain.handle('open-compact-window', () => {
+    createCompactWindow();
+});
+
+ipcMain.on('compact-close', () => {
+    if (compactWindow && !compactWindow.isDestroyed()) {
+        compactWindow.hide();
+        updateTrayMenu();
+    }
+});
+
+ipcMain.on('compact-open-main', () => {
+    if (mainWindow) {
+        mainWindow.show();
+        mainWindow.focus();
+    }
+});
+
+// 简约窗口置顶切换
+ipcMain.handle('compact-toggle-ontop', () => {
+    if (compactWindow && !compactWindow.isDestroyed()) {
+        const isOnTop = compactWindow.isAlwaysOnTop();
+        compactWindow.setAlwaysOnTop(!isOnTop);
+        logger.info('简约窗口置顶状态已切换', { isOnTop: !isOnTop });
+        return !isOnTop;
+    }
+    return false;
+});
+
+// 简约窗口专用的轻量数据获取（只返回关键字段，减少数据传输）
+ipcMain.handle('get-compact-todos', () => {
+    try {
+        return todos.map(t => ({
+            id: t.id,
+            title: t.title,
+            reminderTime: t.reminderTime,
+            repeat: t.repeat,
+            completed: t.completed,
+            pinned: t.pinned,
+        }));
+    } catch (error) {
+        logger.error('获取简约窗口待办失败', { error: error.message });
+        return todos;
+    }
 });
 
 app.whenReady().then(() => {
@@ -656,6 +814,8 @@ app.whenReady().then(() => {
     });
 
     createWindow();
+    // 启动时立即创建系统托盘图标
+    createTray();
 
     // 每秒检查一次提醒
     logger.info('启动提醒检查定时器（1秒间隔）');

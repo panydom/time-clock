@@ -42,4 +42,16 @@ contextBridge.exposeInMainWorld('electron', {
     openLogFile: (type) => ipcRenderer.invoke('open-log-file', type),
     // 获取日志文件路径
     getLogPaths: () => ipcRenderer.invoke('get-log-paths'),
+    // 简约窗口
+    openCompactWindow: () => ipcRenderer.invoke('open-compact-window'),
+    closeCompactWindow: () => ipcRenderer.send('compact-close'),
+    openMainWindow: () => ipcRenderer.send('compact-open-main'),
+    getCompactTodos: () => ipcRenderer.invoke('get-compact-todos'),
+    toggleCompactOnTop: () => ipcRenderer.invoke('compact-toggle-ontop'),
+    // 监听主进程发来的数据变更通知（实时双向同步）
+    onTodosChanged: (callback) => {
+        const handler = () => callback();
+        ipcRenderer.on('todos-changed', handler);
+        return () => ipcRenderer.removeListener('todos-changed', handler);
+    },
 });

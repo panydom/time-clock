@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>简约视图</title>
+    <style>
+        /* ==============================================
+           Reset & Base
+           ============================================== */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+                'Microsoft YaHei', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #1c1917;
+            background: transparent;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            user-select: none;
+        }
+
+        /* ==============================================
+           App Container
+           ============================================== */
+        #app {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 14px;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+        }
+
+        /* ==============================================
+           Drag Region (for frameless window dragging)
+           ============================================== */
+        .drag-region {
+            -webkit-app-region: drag;
+            app-region: drag;
+        }
+
+        /* 固定模式：禁止拖动 */
+        #app.pinned .drag-region {
+            -webkit-app-region: no-drag;
+            app-region: no-drag;
+        }
+
+        .no-drag {
+            -webkit-app-region: no-drag;
+            app-region: no-drag;
+        }
+
+        /* ==============================================
+           Header
+           ============================================== */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px 8px 12px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+            flex-shrink: 0;
+        }
+
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #1c1917;
+            letter-spacing: -0.01em;
+        }
+
+        .header-title svg {
+            width: 16px;
+            height: 16px;
+            color: #059669;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .header-btn {
+            width: 32px;
+            height: 28px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #78716c;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .header-btn:hover {
+            background: rgba(0, 0, 0, 0.06);
+            color: #1c1917;
+        }
+
+        .header-btn:active {
+            transform: scale(0.92);
+        }
+
+        .header-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* 置顶按钮 */
+        #btnOnTop .ontop-off {
+            display: none;
+        }
+
+        #app.ontop #btnOnTop .ontop-on {
+            display: none;
+        }
+
+        #app.ontop #btnOnTop .ontop-off {
+            display: block;
+        }
+
+        #app.ontop #btnOnTop {
+            color: #059669;
+            background: rgba(5, 150, 105, 0.1);
+        }
+
+        #app.ontop #btnOnTop:hover {
+            background: rgba(5, 150, 105, 0.2);
+        }
+
+        /* 固定按钮 */
+        #btnPin .pin-lock {
+            display: none;
+        }
+
+        #app.pinned #btnPin .pin-unlock {
+            display: none;
+        }
+
+        #app.pinned #btnPin .pin-lock {
+            display: block;
+        }
+
+        #app.pinned #btnPin {
+            color: #059669;
+            background: rgba(5, 150, 105, 0.1);
+        }
+
+        #app.pinned #btnPin:hover {
+            background: rgba(5, 150, 105, 0.2);
+        }
+
+        /* ==============================================
+           Stats Bar
+           ============================================== */
+        .stats {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 16px;
+            font-size: 0.75rem;
+            color: #78716c;
+            flex-shrink: 0;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+        }
+
+        .stats-count {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stats-count .num {
+            font-weight: 600;
+            color: #059669;
+        }
+
+        .stats-refresh {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            opacity: 0.7;
+        }
+
+        /* ==============================================
+           Todo List
+           ============================================== */
+        .todo-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 12px;
+            min-height: 0;
+        }
+
+        .todo-list::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .todo-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .todo-list::-webkit-scrollbar-thumb {
+            background: rgba(0, 0, 0, 0.12);
+            border-radius: 2px;
+        }
+
+        .todo-list::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        /* ==============================================
+           Todo Item
+           ============================================== */
+        .todo-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 12px;
+            margin-bottom: 4px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.02);
+            border: 1px solid transparent;
+            transition: all 0.2s;
+            gap: 10px;
+        }
+
+        .todo-item:hover {
+            background: rgba(0, 0, 0, 0.04);
+            border-color: rgba(0, 0, 0, 0.06);
+        }
+
+        .todo-item.completed {
+            opacity: 0.45;
+        }
+
+        .todo-item.overdue .countdown {
+            color: #dc2626;
+        }
+
+        .todo-item.overdue .countdown-icon {
+            color: #dc2626;
+        }
+
+        .todo-item .checkbox {
+            flex-shrink: 0;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid #d4d4d4;
+            background: transparent;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.25s;
+            flex-shrink: 0;
+        }
+
+        .todo-item .checkbox:hover {
+            border-color: #059669;
+            background: rgba(5, 150, 105, 0.06);
+        }
+
+        .todo-item .checkbox.checked {
+            background: #059669;
+            border-color: #059669;
+        }
+
+        .todo-item .checkbox.checked svg {
+            opacity: 1;
+        }
+
+        .todo-item .checkbox svg {
+            width: 10px;
+            height: 10px;
+            color: #fff;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .todo-item .info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .todo-item .title {
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: #1c1917;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .todo-item.completed .title {
+            text-decoration: line-through;
+            color: #a8a29e;
+        }
+
+        .todo-item .countdown-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .todo-item .countdown-icon {
+            flex-shrink: 0;
+            display: flex;
+            color: #a8a29e;
+        }
+
+        .todo-item .countdown-icon svg {
+            width: 12px;
+            height: 12px;
+        }
+
+        .todo-item .countdown {
+            font-size: 0.78rem;
+            font-weight: 500;
+            font-variant-numeric: tabular-nums;
+            color: #78716c;
+            transition: color 0.3s;
+        }
+
+        .todo-item .countdown.urgent {
+            color: #d97706;
+            font-weight: 600;
+        }
+
+        .todo-item .countdown.critical {
+            color: #dc2626;
+            font-weight: 700;
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        .todo-item .repeat-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: rgba(5, 150, 105, 0.08);
+            color: #059669;
+            font-size: 0.68rem;
+            font-weight: 500;
+        }
+
+        .todo-item .repeat-badge svg {
+            width: 10px;
+            height: 10px;
+        }
+
+        /* ==============================================
+           Empty State
+           ============================================== */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            gap: 8px;
+            padding: 40px 20px;
+            color: #a8a29e;
+        }
+
+        .empty-state .icon {
+            font-size: 2rem;
+            margin-bottom: 4px;
+            opacity: 0.6;
+        }
+
+        .empty-state .text {
+            font-size: 0.85rem;
+        }
+
+        .empty-state .sub {
+            font-size: 0.75rem;
+            opacity: 0.7;
+        }
+
+        /* ==============================================
+           Footer
+           ============================================== */
+        .footer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 16px 10px 16px;
+            border-top: 1px solid rgba(0, 0, 0, 0.06);
+            flex-shrink: 0;
+            gap: 8px;
+        }
+
+        .footer-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-family: inherit;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .footer-btn:active {
+            transform: scale(0.96);
+        }
+
+        .footer-btn-main {
+            background: rgba(5, 150, 105, 0.1);
+            color: #059669;
+        }
+
+        .footer-btn-main:hover {
+            background: #059669;
+            color: #fff;
+        }
+
+        .footer-btn-main svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* ==============================================
+           Animations
+           ============================================== */
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- Header -->
+        <div class="header drag-region">
+            <div class="header-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+                简约视图
+            </div>
+            <div class="header-actions">
+                <button class="header-btn no-drag" id="btnPin" title="固定窗口">
+                    <!-- Lucide PinOff (未固定) -->
+                    <svg class="pin-unlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 17v5" />
+                        <path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89" />
+                        <path d="m2 2 20 20" />
+                        <path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11" />
+                    </svg>
+                    <!-- Lucide Pin (已固定) -->
+                    <svg class="pin-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 17v5" />
+                        <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                    </svg>
+                </button>
+                <button class="header-btn no-drag" id="btnOnTop" title="取消置顶">
+                    <svg class="ontop-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 8L22 12L18 16" />
+                        <path d="M2 12H22" />
+                        <path d="M6 8L2 12L6 16" />
+                    </svg>
+                    <svg class="ontop-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 8L22 12L18 16" />
+                        <path d="M6 8L2 12L6 16" />
+                        <line x1="3" y1="3" x2="21" y2="21" />
+                    </svg>
+                </button>
+                <button class="header-btn no-drag" id="btnRefresh" title="刷新">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10" />
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                    </svg>
+                </button>
+                <button class="header-btn no-drag" id="btnClose" title="关闭">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M18 6L6 18" />
+                        <path d="M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats">
+            <div class="stats-count">
+                待办 <span class="num" id="todoCount">0</span> 项
+            </div>
+            <div class="stats-refresh">
+                <span id="refreshTime">更新中...</span>
+            </div>
+        </div>
+
+        <!-- Todo List -->
+        <div class="todo-list" id="todoList">
+            <div class="empty-state" id="emptyState">
+                <div class="icon">🎉</div>
+                <div class="text">暂无待办事项</div>
+                <div class="sub">所有待办事项已完成</div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <button class="footer-btn footer-btn-main no-drag" id="btnOpenMain">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                    <polyline points="9 22 9 12 15 12 15 22" />
+                </svg>
+                打开主窗口
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==============================================
+        // Utilities
+        // ==============================================
+        const REPEAT_LABELS = {
+            minutely: '每分钟',
+            hourly: '每小时',
+            daily: '每天',
+            weekly: '每周',
+            monthly: '每月',
+            yearly: '每年',
+        };
+
+        function formatCountdown(reminderTime) {
+            const now = Date.now();
+            const target = new Date(reminderTime).getTime();
+            const diff = target - now;
+
+            if (diff <= 0) {
+                return '已过期';
+            }
+
+            const totalSeconds = Math.floor(diff / 1000);
+
+            if (diff < 24 * 60 * 60 * 1000) {
+                // Within 24 hours: HH:MM:SS
+                const hours = Math.floor(totalSeconds / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+                return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            } else {
+                // Beyond 24 hours: X天之后
+                const days = Math.floor(diff / (24 * 60 * 60 * 1000));
+                return `${days}天之后`;
+            }
+        }
+
+        function getCountdownClass(reminderTime) {
+            const now = Date.now();
+            const target = new Date(reminderTime).getTime();
+            const diff = target - now;
+
+            if (diff <= 0) return 'overdue';
+            if (diff < 60 * 1000) return 'critical'; // < 1 minute
+            if (diff < 10 * 60 * 1000) return 'urgent'; // < 10 minutes
+            return '';
+        }
+
+        function isOverdue(reminderTime, repeat) {
+            if (repeat) return false;
+            if (!reminderTime) return false;
+            return new Date(reminderTime) < new Date();
+        }
+
+        // ==============================================
+        // App State
+        // ==============================================
+        let todos = [];
+        let prevHtml = '';
+
+        // ==============================================
+        // DOM Elements
+        // ==============================================
+        const todoListEl = document.getElementById('todoList');
+        const todoCountEl = document.getElementById('todoCount');
+        const refreshTimeEl = document.getElementById('refreshTime');
+
+        // ==============================================
+        // Render
+        // ==============================================
+        function getSortedTodos(data) {
+            // Show only pending (not completed) todos, sorted by reminder time (nearest first)
+            return data
+                .filter(t => !t.completed)
+                .sort((a, b) => {
+                    // Pinned first
+                    if (a.pinned && !b.pinned) return -1;
+                    if (!a.pinned && b.pinned) return 1;
+                    // Items without reminder go last
+                    if (!a.reminderTime && b.reminderTime) return 1;
+                    if (a.reminderTime && !b.reminderTime) return -1;
+                    // Then by reminder time (nearest deadline first)
+                    const aTime = new Date(a.reminderTime || Date.now()).getTime();
+                    const bTime = new Date(b.reminderTime || Date.now()).getTime();
+                    return aTime - bTime;
+                });
+        }
+
+        function renderTodoItem(todo) {
+            const overdue = isOverdue(todo.reminderTime, todo.repeat);
+            const repeatLabel = todo.repeat ? REPEAT_LABELS[todo.repeat] : null;
+
+            return `
+                <div class="todo-item ${overdue ? 'overdue' : ''}" data-id="${todo.id}">
+                    <div class="checkbox" data-id="${todo.id}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                    </div>
+                    <div class="info">
+                        <div class="title">${escapeHtml(todo.title)}</div>
+                        <div class="countdown-row">
+                            <span class="countdown-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <polyline points="12 6 12 12 16 14"/>
+                                </svg>
+                            </span>
+                            <span class="countdown"></span>
+                            ${repeatLabel ? `<span class="repeat-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg> ${repeatLabel}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function render() {
+            const sorted = getSortedTodos(todos);
+
+            todoCountEl.textContent = sorted.length;
+
+            if (sorted.length === 0) {
+                todoListEl.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🎉</div>
+                        <div class="text">暂无待办事项</div>
+                        <div class="sub">所有待办事项已完成</div>
+                    </div>
+                `;
+                return;
+            }
+
+            const html = sorted.map(todo => renderTodoItem(todo)).join('');
+
+            // Update DOM content on structural changes; always update countdown text in place
+            if (html !== prevHtml) {
+                todoListEl.innerHTML = html;
+                prevHtml = html;
+            }
+
+            // Update countdown text + class in-place every tick (preserves scroll position)
+            const items = todoListEl.querySelectorAll('.todo-item');
+            sorted.forEach((todo, index) => {
+                const item = items[index];
+                if (!item) return;
+                const countdownEl = item.querySelector('.countdown');
+                if (countdownEl) {
+                    countdownEl.textContent = formatCountdown(todo.reminderTime);
+                    countdownEl.className = `countdown ${getCountdownClass(todo.reminderTime)}`;
+                }
+            });
+
+            // Update refresh time
+            const now = new Date();
+            refreshTimeEl.textContent = now.toLocaleTimeString('zh-CN');
+        }
+
+        // ==============================================
+        // Data Fetching
+        // ==============================================
+        async function fetchTodos() {
+            try {
+                if (window.electron && window.electron.getCompactTodos) {
+                    const data = await window.electron.getCompactTodos();
+                    if (data) {
+                        todos = data;
+                    }
+                } else if (window.electron && window.electron.getTodos) {
+                    const data = await window.electron.getTodos();
+                    if (data) {
+                        todos = data;
+                    }
+                }
+            } catch (err) {
+                console.error('获取待办失败:', err);
+            }
+            render();
+        }
+
+        // ==============================================
+        // Event Handlers
+        // ==============================================
+        document.getElementById('btnClose').addEventListener('click', () => {
+            if (window.electron && window.electron.closeCompactWindow) {
+                window.electron.closeCompactWindow();
+            }
+        });
+
+        document.getElementById('btnOpenMain').addEventListener('click', () => {
+            if (window.electron && window.electron.openMainWindow) {
+                window.electron.openMainWindow();
+            }
+        });
+
+        document.getElementById('btnRefresh').addEventListener('click', () => {
+            fetchTodos();
+        });
+
+        // Pin toggle (状态持久化到 localStorage)
+        const PIN_KEY = 'compact-pinned';
+        const btnPin = document.getElementById('btnPin');
+        let isPinned = localStorage.getItem(PIN_KEY) === 'true';
+
+        function applyPinState(state) {
+            document.getElementById('app').classList.toggle('pinned', state);
+            btnPin.title = state ? '解除固定' : '固定窗口';
+        }
+
+        function togglePin() {
+            isPinned = !isPinned;
+            localStorage.setItem(PIN_KEY, isPinned);
+            applyPinState(isPinned);
+        }
+
+        applyPinState(isPinned);
+        btnPin.addEventListener('click', togglePin);
+
+        // Always-on-top toggle
+        const btnOnTop = document.getElementById('btnOnTop');
+        let isOnTop = true; // Window created with alwaysOnTop: true
+        document.getElementById('app').classList.add('ontop');
+
+        function toggleOnTop() {
+            if (window.electron && window.electron.toggleCompactOnTop) {
+                window.electron.toggleCompactOnTop().then((result) => {
+                    if (result !== undefined) {
+                        isOnTop = result;
+                        document.getElementById('app').classList.toggle('ontop', isOnTop);
+                        btnOnTop.title = isOnTop ? '取消置顶' : '置顶窗口';
+                    }
+                });
+            }
+        }
+
+        btnOnTop.addEventListener('click', toggleOnTop);
+
+        // Click on checkbox to toggle todo
+        document.addEventListener('click', (e) => {
+            const checkbox = e.target.closest('.checkbox');
+            if (checkbox) {
+                const id = checkbox.dataset.id;
+                if (id && window.electron && window.electron.updateTodo) {
+                    // Find the todo and toggle its completed status
+                    const todo = todos.find(t => t.id === id);
+                    if (todo) {
+                        window.electron.updateTodo(id, { completed: !todo.completed }).then(() => {
+                            fetchTodos();
+                        });
+                    }
+                }
+            }
+        });
+
+        // ==============================================
+        // Init
+        // ==============================================
+        // Initial fetch
+        fetchTodos();
+
+        // Refresh every second
+        setInterval(() => {
+            // For the countdown display, we just need to re-render
+            // The todos data stays the same in memory
+            render();
+        }, 1000);
+
+        // 监听主进程数据变更通知（实时双向同步）
+        if (window.electron && window.electron.onTodosChanged) {
+            window.electron.onTodosChanged(() => {
+                fetchTodos();
+            });
+        }
+
+        // 兜底：每30秒从主进程重新获取一次数据
+        setInterval(() => {
+            fetchTodos();
+        }, 30000);
+    </script>
+</body>
+
+</html>
