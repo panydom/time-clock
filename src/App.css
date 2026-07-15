@@ -555,7 +555,16 @@
    ============================================== */
 .arco-modal {
     border-radius: var(--radius-lg) !important;
-    overflow: hidden !important;
+}
+
+/* 让 Modal 内部溢出的子元素可见 */
+.arco-modal-content {
+    overflow: visible;
+}
+
+/* 确保 DatePicker 弹出面板的 z-index 高于 Modal 遮罩层（1001）*/
+.arco-trigger {
+    z-index: 2000 !important;
 }
 
 .arco-modal-header {

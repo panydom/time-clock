@@ -80,6 +80,8 @@ export function TodoForm({ onSubmit }) {
                         value={reminderTime}
                         onChange={(date) => setReminderTime(date)}
                         style={{ width: '100%' }}
+                        getPopupContainer={() => document.body}
+                        popupStyle={{ zIndex: 2000 }}
                         disabledDate={(current) => {
                             return current && current < getMinDateTime();
                         }}
