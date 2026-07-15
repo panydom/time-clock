@@ -1,6 +1,6 @@
 {
     "name": "time-clock",
-    "version": "0.0.4",
+    "version": "0.0.5-alpha.0",
     "description": "待办事项提醒应用",
     "main": "main.js",
     "homepage": "./",
@@ -11,11 +11,14 @@
         "react-build": "rspack build",
         "react-preview": "rspack preview",
         "clean": "if exist dist rmdir /s /q dist || powershell -Command \"Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue\"",
-        "build": "npm run clean && npm run react-build && electron-builder",
-        "build:win": "npm run clean && npm run react-build && electron-builder --win",
+        "clean:cli": "if exist cli-dist rmdir /s /q cli-dist || powershell -Command \"Remove-Item -Recurse -Force cli-dist -ErrorAction SilentlyContinue\"",
+        "build-cli": "node scripts/build-cli.mjs",
+        "build": "npm run clean && npm run react-build && npm run build-cli && electron-builder",
+        "build:win": "npm run clean && npm run react-build && npm run build-cli && electron-builder --win",
         "build:mac": "npm run clean && npm run react-build && electron-builder --mac",
         "build:linux": "npm run clean && npm run react-build && electron-builder --linux",
-        "build:all": "npm run clean && npm run react-build && electron-builder --win --mac --linux"
+        "build:all": "npm run clean && npm run react-build && npm run build-cli && electron-builder --win --mac --linux",
+        "cli": "node cli.js"
     },
     "build": {
         "productName": "TimeClock",
@@ -23,6 +26,8 @@
         "files": [
             "dist/**/*",
             "main.js",
+            "cli.js",
+            "data-access.js",
             "logger.js",
             "preload.js",
             "package.json",
@@ -31,13 +36,20 @@
         "directories": {
             "output": "dist"
         },
+        "extraResources": [
+            {
+                "from": "cli-dist/time-clock-cli.exe",
+                "to": "cli/time-clock-cli.exe"
+            }
+        ],
         "nsis": {
             "oneClick": false,
             "allowToChangeInstallationDirectory": true,
             "createDesktopShortcut": true,
             "createStartMenuShortcut": true,
             "shortcutName": "TimeClock",
-            "license": "LICENSE"
+            "license": "LICENSE",
+            "include": "build/installer.nsh"
         },
         "win": {
             "target": [
@@ -61,11 +73,13 @@
         "@arco-design/web-react": "^2.66.15",
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
+        "commander": "^11.1.0",
         "core-js": "^3.33.0",
         "electron-is-dev": "^2.0.0",
         "lucide-react": "^0.475.0",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
+        "sql.js": "^1.8.0",
         "winston": "^3.19.0"
     },
     "devDependencies": {
@@ -78,6 +92,8 @@
         "electron": "^40.1.0",
         "electron-builder": "^24.6.4",
         "electron-is-dev": "^3.0.1",
+        "esbuild": "^0.25.0",
+        "nexe": "^4.0.0-beta.19",
         "react-refresh": "^0.18.0",
         "wait-on": "^7.0.1"
     },
