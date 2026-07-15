@@ -23,6 +23,8 @@
         "files": [
             "dist/**/*",
             "main.js",
+            "logger.js",
+            "preload.js",
             "package.json",
             "public/**/*"
         ],
@@ -62,7 +64,8 @@
         "core-js": "^3.33.0",
         "electron-is-dev": "^2.0.0",
         "react": "^19.2.3",
-        "react-dom": "^19.2.3"
+        "react-dom": "^19.2.3",
+        "winston": "^3.19.0"
     },
     "devDependencies": {
         "@rspack/cli": "^1.7.4",
@@ -75,8 +78,7 @@
         "electron-builder": "^24.6.4",
         "electron-is-dev": "^3.0.1",
         "react-refresh": "^0.18.0",
-        "wait-on": "^7.0.1",
-        "winston": "^3.19.0"
+        "wait-on": "^7.0.1"
     },
     "browserslist": {
         "production": [

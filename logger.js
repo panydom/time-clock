@@ -7,17 +7,27 @@ let logDir;
 let logFile;
 let errorLogFile;
 
+// 检查是否在 asar 打包环境中
+function isAsarEnvironment() {
+    return __dirname.includes('app.asar');
+}
+
 // 动态设置日志目录并初始化 logger
 function initLogger(appPath = null) {
     let appDir;
+    
     if (appPath) {
-        // 如果传入了路径，使用传入的路径
+        // 如果传入了路径（如 app.getPath('userData')），使用传入的路径
         appDir = appPath;
+    } else if (isAsarEnvironment()) {
+        // 在 asar 打包环境中，不能写入 asar 内部
+        // 尝试使用 exe 所在目录
+        appDir = path.dirname(process.execPath);
     } else if (process.mainModule && process.mainModule.filename) {
         // 获取主程序所在目录
         appDir = path.dirname(process.mainModule.filename);
     } else if (__dirname) {
-        // 使用 __dirname 总是返回当前文件所在目录（logger.js 所在目录）
+        // 使用 __dirname（logger.js 所在目录）
         appDir = __dirname;
     } else {
         // 备用方案：使用当前工作目录
@@ -50,8 +60,8 @@ function initLogger(appPath = null) {
         winston.format.errors({ stack: true }),
         winston.format.splat(),
         winston.format.printf(({ timestamp, level, message, ...meta }) => {
-            const metaString = Object.keys(meta).length > 0
-                ? ` ${JSON.stringify(meta)}`
+            const metaString = Object.keys(meta).length > 0 
+                ? ` ${JSON.stringify(meta)}` 
                 : '';
             return `[${timestamp}] ${level.toUpperCase()}: ${message}${metaString}`;
         })
@@ -64,14 +74,14 @@ function initLogger(appPath = null) {
         defaultMeta: { service: 'time-clock-app' },
         transports: [
             // 写入所有日志到主文件
-            new winston.transports.File({
+            new winston.transports.File({ 
                 filename: logFile,
                 maxsize: 10 * 1024 * 1024, // 10MB
                 maxFiles: 5,
             }),
             // 错误级别及以上写入错误文件
-            new winston.transports.File({
-                filename: errorLogFile,
+            new winston.transports.File({ 
+                filename: errorLogFile, 
                 level: 'error',
                 maxsize: 10 * 1024 * 1024, // 10MB
                 maxFiles: 3,
@@ -91,7 +101,6 @@ function initLogger(appPath = null) {
 
     // 添加应用启动日志
     logger.info('=== 待办事项提醒应用启动 ===', {
-        appVersion: require('./package.json').version,
         nodeVersion: process.version,
         platform: process.platform,
         arch: process.arch,
@@ -102,23 +111,29 @@ function initLogger(appPath = null) {
 
     // 进程异常捕获
     process.on('uncaughtException', (error) => {
-        logger.error('未捕获的异常:', {
-            message: error.message,
+        logger.error('未捕获的异常:', { 
+            message: error.message, 
             stack: error.stack,
-            name: error.name
+            name: error.name 
         });
     });
 
     process.on('unhandledRejection', (reason, promise) => {
-        logger.error('未处理的Promise拒绝:', {
+        logger.error('未处理的Promise拒绝:', { 
             reason: reason instanceof Error ? reason.message : reason,
-            promise: promise
+            promise: promise 
         });
     });
 }
 
-// 默认初始化（开发环境，使用临时路径，会在 main.js 中重新初始化）
-initLogger();
+// 创建一个临时的 logger，在 initLogger 调用前使用
+// 这样模块导出时 logger 不会是 undefined
+logger = {
+    info: () => {},
+    debug: () => {},
+    warn: () => {},
+    error: () => {},
+};
 
 // 辅助函数：获取调用者信息
 function getCallerInfo() {
@@ -131,22 +146,22 @@ function getCallerInfo() {
 // IPC日志记录器（专门用于记录IPC通信）
 const ipcLogger = {
     incoming: (channel, data) => {
-        logger.debug(`IPC接收: ${channel}`, {
+        logger.debug(`IPC接收: ${channel}`, { 
             data: typeof data === 'object' ? JSON.stringify(data) : data,
             caller: getCallerInfo()
         });
     },
-
+    
     outgoing: (channel, data) => {
-        logger.debug(`IPC发送: ${channel}`, {
+        logger.debug(`IPC发送: ${channel}`, { 
             data: typeof data === 'object' ? JSON.stringify(data) : data,
             caller: getCallerInfo()
         });
     },
-
+    
     error: (channel, error) => {
-        logger.error(`IPC错误: ${channel}`, {
-            message: error.message,
+        logger.error(`IPC错误: ${channel}`, { 
+            message: error.message, 
             stack: error.stack,
             caller: getCallerInfo()
         });
@@ -165,7 +180,7 @@ const todoLogger = {
             caller: getCallerInfo()
         });
     },
-
+    
     delete: (id, success) => {
         logger.info('删除待办事项', {
             todoId: id,
@@ -173,7 +188,7 @@ const todoLogger = {
             caller: getCallerInfo()
         });
     },
-
+    
     update: (id, updates, result) => {
         logger.info('更新待办事项', {
             todoId: id,
@@ -182,14 +197,14 @@ const todoLogger = {
             caller: getCallerInfo()
         });
     },
-
+    
     get: (count) => {
         logger.debug('获取待办事项列表', {
             count: count,
             caller: getCallerInfo()
         });
     },
-
+    
     error: (operation, error, todoData = null) => {
         logger.error(`待办事项操作失败: ${operation}`, {
             operation,

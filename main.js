@@ -1,8 +1,10 @@
 const { app, BrowserWindow, ipcMain, Notification, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const isDev = require('electron-is-dev');
 const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./logger');
+
+// 使用 Electron 原生的 app.isPackaged 判断环境，比 electron-is-dev 更可靠
+const isDev = !app.isPackaged;
 
 let mainWindow;
 let todos = [];
@@ -17,7 +19,9 @@ function createWindow() {
     logger.info('开始创建主窗口', {
         width: 1200,
         height: 800,
-        isDev
+        isDev,
+        isPackaged: app.isPackaged,
+        __dirname
     });
 
     mainWindow = new BrowserWindow({
@@ -31,11 +35,16 @@ function createWindow() {
         },
     });
 
-    const startUrl = isDev
-        ? 'http://localhost:3788'
-        : `file://${path.join(__dirname, './dist/index.html')}`;
+    let startUrl;
+    if (isDev) {
+        startUrl = 'http://localhost:3788';
+    } else {
+        const indexPath = path.join(__dirname, 'dist', 'index.html');
+        logger.info('生产环境 index.html 路径', { indexPath, exists: fs.existsSync(indexPath) });
+        startUrl = `file://${indexPath}`;
+    }
 
-    logger.info('加载窗口 URL', { startUrl });
+    logger.info('加载窗口 URL', { startUrl, isDev });
     mainWindow.loadURL(startUrl);
 
     if (isDev) {
