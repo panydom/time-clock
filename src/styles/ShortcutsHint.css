@@ -1,0 +1,185 @@
+/* ==============================================
+   Shortcuts Hint — 右下角浮层
+   ============================================== */
+.shortcuts-hint {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+/* 触发按钮 */
+.shortcuts-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: var(--color-surface);
+    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.25s var(--ease-smooth);
+    box-shadow: var(--shadow-md);
+    backdrop-filter: blur(8px);
+    user-select: none;
+}
+
+.shortcuts-btn:hover {
+    color: var(--color-accent);
+    border-color: var(--color-accent-border);
+    background: var(--color-accent-subtle);
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-2px);
+}
+
+.shortcuts-btn:active {
+    transform: translateY(0) scale(0.97);
+}
+
+.shortcuts-btn.active {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+    background: var(--color-accent-subtle);
+}
+
+.shortcuts-btn svg {
+    display: block;
+    flex-shrink: 0;
+}
+
+.shortcuts-btn-text {
+    font-weight: 500;
+}
+
+/* 弹出面板 */
+.shortcuts-panel {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    right: 0;
+    width: 240px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xl);
+    overflow: hidden;
+    animation: panelIn 0.25s var(--ease-spring);
+    transform-origin: bottom right;
+}
+
+@keyframes panelIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* 面板头部 */
+.shortcuts-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-border-light);
+}
+
+.shortcuts-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text);
+    letter-spacing: -0.01em;
+}
+
+.shortcuts-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: all 0.2s;
+    padding: 0;
+}
+
+.shortcuts-close:hover {
+    background: var(--color-border);
+    color: var(--color-text);
+}
+
+/* 快捷键列表 */
+.shortcuts-list {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.shortcuts-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px;
+    border-radius: var(--radius-sm);
+    transition: background 0.15s;
+}
+
+.shortcuts-item:hover {
+    background: var(--color-bg);
+}
+
+/* 键盘按键 */
+.shortcuts-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 24px;
+    padding: 0 8px;
+    font-family: 'JetBrains Mono', 'SF Mono', Monaco, monospace;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    box-shadow: 0 1px 0 var(--color-border);
+    flex-shrink: 0;
+    letter-spacing: 0.01em;
+}
+
+.shortcuts-desc {
+    font-size: 0.82rem;
+    color: var(--color-text);
+    line-height: 1.4;
+}
+
+/* 响应式 — 移动端隐藏文字 */
+@media (max-width: 600px) {
+    .shortcuts-btn {
+        padding: 8px;
+        min-width: 36px;
+        justify-content: center;
+    }
+
+    .shortcuts-btn-text {
+        display: none;
+    }
+
+    .shortcuts-panel {
+        width: 200px;
+        right: 0;
+    }
+}

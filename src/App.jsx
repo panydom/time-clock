@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Modal, Radio } from '@arco-design/web-react';
 import { TodoForm } from './components/TodoForm';
 import { TodoList } from './components/TodoList';
 import { TitleBar } from './components/TitleBar';
+import { ShortcutsHint } from './components/ShortcutsHint';
 import { useTodos } from './hooks/useTodos.mjs';
 import './App.css';
 
@@ -12,11 +13,12 @@ function App() {
     const [deleteModalVisible, setDeleteModalVisible] = useState(false);
     const [todoToDelete, setTodoToDelete] = useState(null);
     const [clearAllModalVisible, setClearAllModalVisible] = useState(false);
+    const [createModalVisible, setCreateModalVisible] = useState(false);
     const [filter, setFilter] = useState('all');
-    const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [focusTodoId, setFocusTodoId] = useState(null);
     const [toast, setToast] = useState(null);
+    const searchInputRef = useRef(null);
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -136,8 +138,20 @@ function App() {
         setClearAllModalVisible(false);
     };
 
-    const toggleLeftPanel = () => {
-        setLeftPanelCollapsed(prev => !prev);
+    const handleOpenCreate = () => {
+        setCreateModalVisible(true);
+    };
+
+    const handleCancelCreate = () => {
+        setCreateModalVisible(false);
+    };
+
+    const handleCreateFromModal = async (todoData) => {
+        const success = await handleAddTodo(todoData);
+        if (success) {
+            setCreateModalVisible(false);
+        }
+        return success;
     };
 
     const handleToggleTodo = async (id, completed) => {
@@ -179,6 +193,36 @@ function App() {
         );
     })();
     const filterLabel = filter === 'all' ? '全部' : filter === 'pending' ? '待办' : filter === 'overdue' ? '已过期' : '已完成';
+
+    // 键盘快捷键：Enter 聚焦搜索，Esc 清空搜索
+    const handleSearchShortcut = useCallback((e) => {
+        // 如果弹窗开着，不处理快捷键
+        if (deleteModalVisible || clearAllModalVisible || createModalVisible) return;
+
+        if (e.key === 'Enter') {
+            const tag = document.activeElement?.tagName?.toLowerCase();
+            // 不在输入框中时才聚焦搜索
+            if (tag !== 'input' && tag !== 'textarea') {
+                e.preventDefault();
+                searchInputRef.current?.focus();
+            }
+        }
+
+        if (e.key === 'Escape') {
+            if (searchQuery) {
+                e.preventDefault();
+                setSearchQuery('');
+                searchInputRef.current?.blur();
+            } else if (document.activeElement === searchInputRef.current) {
+                searchInputRef.current?.blur();
+            }
+        }
+    }, [searchQuery, deleteModalVisible, clearAllModalVisible, createModalVisible]);
+
+    useEffect(() => {
+        window.addEventListener('keydown', handleSearchShortcut);
+        return () => window.removeEventListener('keydown', handleSearchShortcut);
+    }, [handleSearchShortcut]);
 
     // 自动清除 Toast
     useEffect(() => {
@@ -259,27 +303,6 @@ function App() {
             )}
 
             <main className="App-main">
-                <div className={`left-panel${leftPanelCollapsed ? ' collapsed' : ''}`}>
-                    <div className="left-panel-inner">
-                        <TodoForm onSubmit={handleAddTodo} />
-                    </div>
-                    <button
-                        className="collapse-btn"
-                        onClick={toggleLeftPanel}
-                        title={leftPanelCollapsed ? '展开创建区域' : '收起创建区域'}
-                    >
-                        {leftPanelCollapsed ? (
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="9 18 15 12 9 6" />
-                            </svg>
-                        ) : (
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="15 18 9 12 15 6" />
-                            </svg>
-                        )}
-                    </button>
-                </div>
-
                 <div className="right-panel">
                     <div className="filter-section">
                         <div className="filter-row">
@@ -292,30 +315,39 @@ function App() {
                                 </Radio.Group>
                                 <span className="item-count">{filterLabel} · {filteredTodos.length} 项</span>
                             </div>
-                            <button className="clear-all-btn" onClick={handleClearAll}>
-                                清除全部
-                            </button>
-                        </div>
-                        <div className="search-row">
-                            <span className="search-icon">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
-                                </svg>
-                            </span>
-                            <input
-                                className="search-input"
-                                type="text"
-                                placeholder="搜索待办事项..."
-                                value={searchQuery}
-                                onChange={e => setSearchQuery(e.target.value)}
-                            />
-                            {searchQuery && (
-                                <button className="search-clear" onClick={() => setSearchQuery('')}>
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M18 6L6 18" /><path d="M6 6l12 12" />
+                            <div className="filter-right">
+                                <div className="search-row">
+                                    <span className="search-icon">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+                                        </svg>
+                                    </span>
+                                    <input
+                                        ref={searchInputRef}
+                                        className="search-input"
+                                        type="text"
+                                        placeholder="搜索..."
+                                        value={searchQuery}
+                                        onChange={e => setSearchQuery(e.target.value)}
+                                    />
+                                    {searchQuery && (
+                                        <button className="search-clear" onClick={() => setSearchQuery('')}>
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M18 6L6 18" /><path d="M6 6l12 12" />
+                                            </svg>
+                                        </button>
+                                    )}
+                                </div>
+                                <button className="create-todo-btn" onClick={handleOpenCreate}>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M12 5v14" /><path d="M5 12h14" />
                                     </svg>
+                                    创建
                                 </button>
-                            )}
+                                <button className="clear-all-btn" onClick={handleClearAll}>
+                                    清除
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -329,7 +361,7 @@ function App() {
                             <div className="empty-state">
                                 <div className="empty-icon">📝</div>
                                 <p className="empty-title">暂无待办事项</p>
-                                <p className="empty-description">点击左侧"创建待办事项"开始添加</p>
+                                <p className="empty-description">点击上方"创建"按钮开始添加待办事项</p>
                             </div>
                         ) : (
                             <TodoList
@@ -344,6 +376,17 @@ function App() {
                     </div>
                 </div>
             </main>
+
+            {/* 创建待办事项弹窗 */}
+            <Modal
+                title={<span style={{ fontSize: '1.05rem', fontWeight: 600 }}>创建待办事项</span>}
+                visible={createModalVisible}
+                onCancel={handleCancelCreate}
+                footer={null}
+                width={520}                                maskClosable={false}
+                            >
+                <TodoForm onSubmit={handleCreateFromModal} />
+            </Modal>
 
             <Modal
                 title="确认删除"
@@ -368,6 +411,8 @@ function App() {
             >
                 <p>确定要清除所有"{filterLabel}"待办事项吗？{searchQuery.trim() ? `(当前搜索 "${searchQuery.trim()}" 范围内的共 ${filteredTodos.length} 项)` : ''}此操作不可恢复。</p>
             </Modal>
+
+            <ShortcutsHint />
         </div>
     );
 }

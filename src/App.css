@@ -19,10 +19,20 @@
     max-width: 1400px;
     margin: 0 auto;
     width: 100%;
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 1.5rem;
+}
+
+/* 左侧标题 — 左对齐 */
+.header-content h1 {
+    justify-self: start;
+}
+
+/* 右侧日志按钮 — 右对齐 */
+.header-content .log-buttons {
+    justify-self: end;
 }
 
 .App-header h1 {
@@ -61,8 +71,7 @@
 .App-main {
     flex: 1;
     display: flex;
-    flex-direction: row;
-    gap: 1.5rem;
+    flex-direction: column;
     padding: 1.5rem;
     overflow: hidden;
     max-width: 1400px;
@@ -71,73 +80,7 @@
 }
 
 /* ==============================================
-   Left Panel — Form Area (Asymmetric)
-   ============================================== */
-.left-panel {
-    width: 380px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: row;
-    position: relative;
-    transition: width 0.35s var(--ease-smooth);
-    overflow: visible;
-}
-
-.left-panel-inner {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    overflow: hidden;
-    animation: fadeSlideIn 0.4s var(--ease-spring);
-    transition: opacity 0.3s ease, visibility 0s 0.3s;
-}
-
-.left-panel.collapsed {
-    width: 44px;
-}
-
-.left-panel.collapsed .left-panel-inner {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-/* Collapse toggle — Liquid Glass */
-.collapse-btn {
-    position: absolute;
-    right: -14px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 28px;
-    height: 44px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-left: none;
-    color: var(--color-text-secondary);
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10;
-    transition: transform 0.25s var(--ease-smooth);
-    padding: 0;
-    box-shadow: var(--shadow-sm);
-}
-
-.collapse-btn:hover {
-    color: var(--color-accent);
-    right: -16px;
-    width: 30px;
-}
-
-.collapse-btn:active {
-    transform: translateY(-50%) scale(0.95);
-}
-
-/* ==============================================
-   Right Panel — List Area
+   List Area
    ============================================== */
 .right-panel {
     flex: 1;
@@ -155,9 +98,6 @@
 
 /* Filter & Search Bar */
 .filter-section {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
     margin-bottom: 1rem;
     flex-shrink: 0;
 }
@@ -166,12 +106,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 1rem;
 }
 
 .filter-left {
     display: flex;
     align-items: center;
     gap: 0.6rem;
+    flex-shrink: 0;
 }
 
 .item-count {
@@ -181,16 +123,29 @@
     white-space: nowrap;
 }
 
+/* 右侧：搜索 + 按钮组 */
+.filter-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
 /* Search Input */
 .search-row {
     position: relative;
     display: flex;
     align-items: center;
+    flex: 1;
+    max-width: 220px;
+    min-width: 120px;
 }
 
 .search-icon {
     position: absolute;
-    left: 12px;
+    left: 10px;
     pointer-events: none;
     color: var(--color-text-muted);
     display: flex;
@@ -198,12 +153,12 @@
 
 .search-input {
     width: 100%;
-    padding: 0.55rem 2.4rem 0.55rem 2.4rem;
+    padding: 0.45rem 2rem 0.45rem 2rem;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border-radius: 20px;
     background: var(--color-surface);
     color: var(--color-text);
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     font-family: inherit;
     outline: none;
     transition: border-color 0.2s, box-shadow 0.2s;
@@ -220,9 +175,9 @@
 
 .search-clear {
     position: absolute;
-    right: 8px;
-    width: 22px;
-    height: 22px;
+    right: 6px;
+    width: 18px;
+    height: 18px;
     border: none;
     background: var(--color-border);
     color: var(--color-text-secondary);
@@ -242,6 +197,35 @@
 
 .search-clear:active {
     transform: scale(0.92);
+}
+
+.create-todo-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.4rem 1rem;
+    background: var(--color-accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 0.82rem;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+.create-todo-btn:hover {
+    background: var(--color-accent-hover);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--color-accent) 30%, transparent);
+    transform: translateY(-1px);
+}
+
+.create-todo-btn:active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: none;
 }
 
 .clear-all-btn {
@@ -355,10 +339,220 @@
 /* ==============================================
    Arco Design Overrides
    ============================================== */
-.arco-radio-group-type-button .arco-radio {
+
+/* 状态筛选 Radio.Button — 主题色适配 */
+.arco-radio-group-type-button {
+    border-radius: var(--radius-md) !important;
+    overflow: hidden !important;
+}
+
+.arco-radio-group-type-button .arco-radio-button {
+    font-family: inherit !important;
+    padding: 0.35rem 1rem !important;
+    height: auto !important;
+    line-height: 1.4 !important;
+    font-size: 0.85rem !important;
+    transition: all 0.2s ease !important;
+}
+
+/* 未选中态 */
+.arco-radio-group-type-button .arco-radio-button:not(.arco-radio-checked) {
+    color: var(--color-text-secondary) !important;
+    background: var(--color-surface) !important;
+    border-color: var(--color-border) !important;
+}
+
+/* 未选中态悬停 */
+.arco-radio-group-type-button .arco-radio-button:not(.arco-radio-checked):hover {
+    color: var(--color-accent) !important;
+    background: var(--color-accent-subtle) !important;
+    border-color: var(--color-accent-border) !important;
+}
+
+/* 选中态 */
+.arco-radio-group-type-button .arco-radio-button.arco-radio-checked {
+    color: #fff !important;
+    background: var(--color-accent) !important;
+    border-color: var(--color-accent) !important;
+    font-weight: 500 !important;
+}
+
+/* 选中态悬停 */
+.arco-radio-group-type-button .arco-radio-button.arco-radio-checked:hover {
+    background: var(--color-accent-hover) !important;
+    border-color: var(--color-accent-hover) !important;
+}
+
+.arco-radio-group-type-button .arco-radio-button.arco-radio-checked .arco-radio-button-inner {
+    color: #fff !important;
+}
+
+/* ==============================================
+   DatePicker — 主题色适配
+   ============================================== */
+
+/* 日期选择器输入框（TodoForm.css 中已有基础样式，补充完整状态） */
+.arco-picker {
+    border-radius: var(--radius-sm) !important;
+    font-family: inherit !important;
+    transition: border-color 0.2s, box-shadow 0.2s !important;
+}
+
+.arco-picker:hover {
+    border-color: var(--color-accent) !important;
+}
+
+.arco-picker-focused {
+    border-color: var(--color-accent) !important;
+    box-shadow: 0 0 0 3px var(--color-accent-subtle) !important;
+}
+
+/* 日历下拉面板 */
+.arco-panel {
+    border-radius: var(--radius-lg) !important;
+    overflow: hidden !important;
+    border-color: var(--color-border) !important;
+    box-shadow: var(--shadow-lg) !important;
+}
+
+/* 面板头部 — 年月导航 */
+.arco-picker-header {
+    padding: 12px 16px 8px !important;
+    border-bottom: 1px solid var(--color-border-light) !important;
+}
+
+.arco-picker-header-value {
+    font-weight: 600 !important;
+    color: var(--color-text) !important;
+    font-size: 0.95rem !important;
+}
+
+.arco-picker-header-btn {
+    color: var(--color-text-secondary) !important;
+    border-radius: var(--radius-sm) !important;
+    transition: all 0.2s !important;
+}
+
+.arco-picker-header-btn:hover {
+    color: var(--color-accent) !important;
+    background: var(--color-accent-subtle) !important;
+}
+
+/* 星期行 */
+.arco-picker-week-list {
+    padding: 4px 16px 0 !important;
+}
+
+.arco-picker-week-list-item {
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    color: var(--color-text-muted) !important;
+}
+
+/* 日期单元格 body */
+.arco-picker-body {
+    padding: 4px 16px 8px !important;
+}
+
+/* 日期单元格 */
+.arco-picker-date {
+    border-radius: var(--radius-sm) !important;
+    transition: all 0.15s ease !important;
+    font-size: 0.85rem !important;
+}
+
+/* 悬停态 */
+.arco-picker-date:not(.arco-picker-date-selected):not(.arco-picker-date-range-selected):hover {
+    background: var(--color-accent-subtle) !important;
+    color: var(--color-accent) !important;
+}
+
+/* 选中态 */
+.arco-picker-date-selected {
+    background: var(--color-accent) !important;
+    color: #fff !important;
+    font-weight: 600 !important;
+}
+
+.arco-picker-date-selected:hover {
+    background: var(--color-accent-hover) !important;
+}
+
+/* 今日标记 */
+.arco-picker-date-today {
+    font-weight: 600 !important;
+    color: var(--color-accent) !important;
+    border: 1px solid var(--color-accent-border) !important;
+}
+
+.arco-picker-date-today.arco-picker-date-selected {
+    color: #fff !important;
+    border-color: var(--color-accent) !important;
+}
+
+/* 非当前月日期 */
+.arco-picker-date-other-month {
+    color: var(--color-text-muted) !important;
+}
+
+/* 时间选择器部分 */
+.arco-picker-timepicker {
+    border-top: 1px solid var(--color-border-light) !important;
+    padding: 12px 16px !important;
+}
+
+.arco-timepicker {
+    border-radius: var(--radius-sm) !important;
+}
+
+.arco-timepicker:hover {
+    border-color: var(--color-accent) !important;
+}
+
+.arco-timepicker-focused {
+    border-color: var(--color-accent) !important;
+    box-shadow: 0 0 0 3px var(--color-accent-subtle) !important;
+}
+
+/* 底部按钮区域 */
+.arco-picker-footer {
+    padding: 8px 16px !important;
+    border-top: 1px solid var(--color-border-light) !important;
+}
+
+.arco-picker-footer-btn .arco-btn {
+    border-radius: var(--radius-sm) !important;
     font-family: inherit !important;
 }
 
+.arco-picker-footer-btn .arco-btn-primary {
+    background: var(--color-accent) !important;
+    border-color: var(--color-accent) !important;
+}
+
+.arco-picker-footer-btn .arco-btn-primary:hover {
+    background: var(--color-accent-hover) !important;
+    border-color: var(--color-accent-hover) !important;
+}
+
+/* 快捷按钮 */
+.arco-picker-shortcuts {
+    padding: 8px 16px !important;
+}
+
+.arco-picker-shortcuts .arco-btn {
+    border-radius: var(--radius-sm) !important;
+    color: var(--color-accent) !important;
+    font-size: 0.8rem !important;
+}
+
+.arco-picker-shortcuts .arco-btn:hover {
+    background: var(--color-accent-subtle) !important;
+}
+
+/* ==============================================
+   Modal 覆写
+   ============================================== */
 .arco-modal {
     border-radius: var(--radius-lg) !important;
     overflow: hidden !important;
@@ -378,27 +572,12 @@
 }
 
 /* ==============================================
-   Responsive — Mobile Collapse
+   Responsive
    ============================================== */
 @media (max-width: 900px) {
     .App-main {
-        flex-direction: column;
         overflow-y: auto;
         padding: 1rem;
-    }
-
-    .left-panel {
-        width: 100% !important;
-    }
-
-    .left-panel.collapsed .left-panel-inner {
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-    }
-
-    .collapse-btn {
-        display: none;
     }
 
     .right-panel {
@@ -410,9 +589,13 @@
     }
 
     .header-content {
+        display: flex;
         flex-direction: column;
         align-items: flex-start;
+        gap: 0.75rem;
     }
+
+    /* Grid 属性在 flex 布局中会自动失效，无需重置 */
 
     .App-header h1 {
         font-size: 1.2rem;
