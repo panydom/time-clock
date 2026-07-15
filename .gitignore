@@ -140,4 +140,7 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
-NUL
+data
+
+# CLI standalone exe build output
+cli-dist

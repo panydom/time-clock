@@ -41,6 +41,22 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* 开发版徽章 */
+.title-bar-dev-badge {
+    font-size: 0.65rem;
+    font-weight: 500;
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #059669, #10b981);
+    color: #fff;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+    line-height: 1.6;
 }
 
 /* 中间占位 */

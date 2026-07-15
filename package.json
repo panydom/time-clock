@@ -93,7 +93,7 @@
         "electron-builder": "^24.6.4",
         "electron-is-dev": "^3.0.1",
         "esbuild": "^0.25.0",
-        "nexe": "^4.0.0-beta.19",
+        "postject": "^1.0.0-alpha.6",
         "react-refresh": "^0.18.0",
         "wait-on": "^7.0.1"
     },

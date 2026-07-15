@@ -37,11 +37,19 @@ const AppIcon = () => (
 
 export function TitleBar() {
     const [isMaximized, setIsMaximized] = useState(false);
+    const [isDevMode, setIsDevMode] = useState(false);
 
     useEffect(() => {
         // 查询当前窗口是否已最大化
         if (window.electron?.isMaximized) {
             window.electron.isMaximized().then(setIsMaximized);
+        }
+
+        // 判断是否为开发模式
+        if (window.electron?.isDev) {
+            window.electron.isDev()
+                .then(setIsDevMode)
+                .catch(() => setIsDevMode(false));
         }
 
         // 监听最大化/还原事件
@@ -76,7 +84,10 @@ export function TitleBar() {
                 <span className="title-bar-icon">
                     <AppIcon />
                 </span>
-                <span className="title-bar-text">待办事项 · 时间管理</span>
+                <span className="title-bar-text">
+                    待办事项 · 时间管理
+                    {isDevMode && <span className="title-bar-dev-badge">开发版</span>}
+                </span>
             </div>
 
             {/* macOS 风格红绿灯按钮放在右侧 */}

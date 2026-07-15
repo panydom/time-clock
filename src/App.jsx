@@ -8,7 +8,7 @@ import { useTodos } from './hooks/useTodos.mjs';
 import './App.css';
 
 function App() {
-    const { todos, loading, addTodo, deleteTodo, updateTodo, reorderTodos } = useTodos();
+    const { todos, loading, addTodo, deleteTodo, updateTodo, reorderTodos, loadTodos } = useTodos();
     const [time, setTime] = useState(new Date());
     const [deleteModalVisible, setDeleteModalVisible] = useState(false);
     const [todoToDelete, setTodoToDelete] = useState(null);
@@ -17,6 +17,7 @@ function App() {
     const [closeConfirmVisible, setCloseConfirmVisible] = useState(false);
     const [filter, setFilter] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
+    const [refreshing, setRefreshing] = useState(false);
     const [focusTodoId, setFocusTodoId] = useState(null);
     const [toast, setToast] = useState(null);
     const searchInputRef = useRef(null);
@@ -262,6 +263,20 @@ function App() {
         return () => clearTimeout(timer);
     }, [toast]);
 
+    // 刷新待办事项（从数据库重新加载）
+    const handleRefresh = useCallback(async () => {
+        setRefreshing(true);
+        try {
+            await loadTodos();
+            setToast({ type: 'info', message: '已刷新待办事项' });
+        } catch (error) {
+            console.error('刷新失败:', error);
+            setToast({ type: 'error', message: `刷新失败: ${error.message}` });
+        } finally {
+            setTimeout(() => setRefreshing(false), 600);
+        }
+    }, [loadTodos]);
+
     // 打开日志相关
     const handleOpenLogFile = async (type) => {
         try {
@@ -386,6 +401,17 @@ function App() {
                                         <path d="M12 5v14" /><path d="M5 12h14" />
                                     </svg>
                                     创建
+                                </button>
+                                <button
+                                    className={`refresh-btn${refreshing ? ' refreshing' : ''}`}
+                                    onClick={handleRefresh}
+                                    title="从数据库刷新待办事项"
+                                >
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="refresh-icon">
+                                        <polyline points="23 4 23 10 17 10" />
+                                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                                    </svg>
+                                    刷新
                                 </button>
                                 <button className="clear-all-btn" onClick={handleClearAll}>
                                     清除

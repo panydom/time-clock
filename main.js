@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, Notification, shell, Menu, Tray } = require
 const path = require('path');
 const fs = require('fs');
 const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./logger');
+const dataAccess = require('./data-access');
 
 // 使用 Electron 原生的 app.isPackaged 判断环境，比 electron-is-dev 更可靠
 const isDev = !app.isPackaged;
@@ -9,13 +10,7 @@ const isDev = !app.isPackaged;
 let mainWindow;
 let compactWindow = null;
 let tray = null;
-let todos = [];
 let reminderTimers = {}; // todoId → setTimeout ID
-
-// 确保todos总是数组
-if (!Array.isArray(todos)) {
-    todos = [];
-}
 
 function createWindow() {
     logger.info('开始创建主窗口', {
@@ -134,7 +129,7 @@ function createTray() {
     const iconPath = path.join(__dirname, 'public/icon.png');
     try {
         tray = new Tray(iconPath);
-        tray.setToolTip('待办事项提醒');
+        tray.setToolTip(getAppDisplayName());
         updateTrayMenu();
         tray.on('double-click', () => {
             mainWindow?.show();
@@ -231,8 +226,10 @@ function broadcastTodosChanged() {
 
 // 检查是否需要提醒（每秒轮询）
 // 职责：检测已过期的任务 + 检测即将到期（< 5s）的任务并委托给精确延时器
-function checkReminders() {
+async function checkReminders() {
     const now = new Date();
+    const todos = dataAccess.getTodos();
+    
     logger.debug('开始检查提醒', {
         timestamp: now.toISOString(),
         totalTodos: todos.length,
@@ -273,7 +270,7 @@ function showNotification(title, todoId) {
     try {
         if (Notification.isSupported()) {
             const notification = new Notification({
-                title: '待办事项提醒',
+                title: getAppDisplayName(),
                 body: title,
                 icon: path.join(__dirname, 'public/icon.png'),
             });
@@ -317,7 +314,7 @@ function clearReminderTimer(todoId) {
 }
 
 // 执行提醒并处理后续（通知 + 重复任务的下一次计算）
-function executeReminder(todo) {
+async function executeReminder(todo) {
     logger.info('执行提醒', {
         todoId: todo.id,
         title: todo.title,
@@ -329,23 +326,26 @@ function executeReminder(todo) {
 
     showNotification(todo.title, todo.id);
 
-    todo.reminded = true;
-
+    // 更新数据库
+    const updates = { reminded: true };
+    
     // 如果有重复设置，基于锚点时间计算下一次提醒，保持周期对齐
     if (todo.repeat) {
         const nextTime = calculateNextReminder(todo.reminderTime, todo.repeat);
-        todo.reminderTime = nextTime;
-        todo.reminded = false;
+        updates.reminderTime = nextTime;
+        updates.reminded = false;
 
         logger.info('设置重复任务的下一次提醒', {
             todoId: todo.id,
             originalTime: todo.reminderTime,
             nextTime
         });
-
-        // 通知所有窗口同步更新
-        broadcastTodosChanged();
     }
+    
+    await dataAccess.updateTodo(todo.id, updates);
+
+    // 通知所有窗口同步更新
+    broadcastTodosChanged();
 }
 
 // 为即将到期的任务创建精确的 setTimeout 延时器
@@ -439,22 +439,7 @@ function calculateFirstReminder(baseTime, repeat) {
 }
 
 // IPC处理器
-// 为新待办生成完整对象
-function createTodo(todo) {
-    return {
-        id: todo.id || Date.now().toString(),
-        title: todo.title,
-        reminderTime: todo.reminderTime,
-        repeat: todo.repeat || null,
-        completed: todo.completed || false,
-        reminded: todo.reminded || false,
-        createdAt: todo.createdAt || new Date(),
-        sortOrder: todo.sortOrder ?? todos.length,
-        pinned: todo.pinned || false,
-    };
-}
-
-ipcMain.handle('add-todo', (event, todo) => {
+ipcMain.handle('add-todo', async (event, todo) => {
     ipcLogger.incoming('add-todo', todo);
 
     try {
@@ -484,7 +469,10 @@ ipcMain.handle('add-todo', (event, todo) => {
         }
 
         // 新待办插入到最前面（sortOrder: 0），已有项依次后移
-        todos.forEach(t => { t.sortOrder = (t.sortOrder ?? 0) + 1; });
+        const existingTodos = dataAccess.getTodos();
+        for (const t of existingTodos) {
+            await dataAccess.updateTodo(t.id, { sortOrder: (t.sortOrder ?? 0) + 1 });
+        }
 
         let reminderTime = todo.reminderTime;
         if (todo.repeat && todo.repeat !== 'none') {
@@ -508,14 +496,17 @@ ipcMain.handle('add-todo', (event, todo) => {
             }
         }
 
-        const newTodo = createTodo({ ...todo, reminderTime, sortOrder: 0 });
-        todos.unshift(newTodo);
+        const newTodo = await dataAccess.addTodo({
+            ...todo,
+            reminderTime,
+            sortOrder: 0
+        });
 
         logger.info('成功添加待办事项', {
             todoId: newTodo.id,
             title: newTodo.title,
             reminderTime: newTodo.reminderTime,
-            totalTodos: todos.length
+            totalTodos: dataAccess.getTodos().length
         });
 
         // 广播变更通知到所有窗口
@@ -547,9 +538,12 @@ ipcMain.handle('add-todo', (event, todo) => {
     }
 });
 
-ipcMain.handle('get-todos', () => {
+ipcMain.handle('get-todos', async () => {
     ipcLogger.incoming('get-todos', null);
     try {
+        // 从磁盘重新加载，以捕获 CLI 等外部进程的修改
+        dataAccess.reload();
+        const todos = dataAccess.getTodos();
         logger.debug('获取待办事项列表', {
             count: todos.length
         });
@@ -565,11 +559,11 @@ ipcMain.handle('get-todos', () => {
 });
 
 // 批量替换全部待办事项（用于启动时从 localStorage 恢复，保持 ID 一致）
-ipcMain.handle('replace-todos', (event, newTodos) => {
+ipcMain.handle('replace-todos', async (event, newTodos) => {
     ipcLogger.incoming('replace-todos', { count: newTodos.length });
     try {
         logger.info('批量替换待办事项', {
-            oldCount: todos.length,
+            oldCount: dataAccess.getTodos().length,
             newCount: newTodos.length
         });
 
@@ -580,19 +574,19 @@ ipcMain.handle('replace-todos', (event, newTodos) => {
         }
         reminderTimers = {};
 
-        todos = newTodos.map(t => createTodo(t));
+        const updatedTodos = await dataAccess.replaceTodos(newTodos);
 
         logger.info('成功替换待办事项', {
             removedTimers: removedTimers,
-            newTodos: todos.length
+            newTodos: updatedTodos.length
         });
 
         broadcastTodosChanged();
 
         // 启动时立即检查过期提醒，捕获关闭期间错过的提醒
-        checkReminders();
+        await checkReminders();
         // 返回更新后的数据（reminded 已同步标记）
-        return todos;
+        return updatedTodos;
     } catch (error) {
         logger.error('批量替换待办事项失败', {
             error: error.message,
@@ -602,7 +596,7 @@ ipcMain.handle('replace-todos', (event, newTodos) => {
     }
 });
 
-ipcMain.handle('delete-todo', (event, id) => {
+ipcMain.handle('delete-todo', async (event, id) => {
     ipcLogger.incoming('delete-todo', { id });
     try {
         logger.info('开始删除待办事项', {
@@ -610,14 +604,12 @@ ipcMain.handle('delete-todo', (event, id) => {
         });
 
         clearReminderTimer(id);
-        const initialCount = todos.length;
-        todos = todos.filter(todo => todo.id !== id);
-        const success = todos.length < initialCount;
+        const success = await dataAccess.deleteTodo(id);
 
         if (success) {
             logger.info('成功删除待办事项', {
                 todoId: id,
-                remainingTodos: todos.length
+                remainingTodos: dataAccess.getTodos().length
             });
         } else {
             logger.warn('待办事项未找到', {
@@ -640,7 +632,7 @@ ipcMain.handle('delete-todo', (event, id) => {
     }
 });
 
-ipcMain.handle('update-todo', (event, id, updates) => {
+ipcMain.handle('update-todo', async (event, id, updates) => {
     ipcLogger.incoming('update-todo', { id, updates });
     try {
         logger.info('开始更新待办事项', {
@@ -648,14 +640,14 @@ ipcMain.handle('update-todo', (event, id, updates) => {
             updates
         });
 
-        const todo = todos.find(t => t.id === id);
-        if (todo) {
-            // 提醒时间或完成状态变更 → 清除已有的精确延时器，下次轮询会重新调度
-            if (updates.reminderTime || updates.completed !== undefined) {
-                clearReminderTimer(id);
-            }
-            Object.assign(todo, updates);
+        // 提醒时间或完成状态变更 → 清除已有的精确延时器，下次轮询会重新调度
+        if (updates.reminderTime || updates.completed !== undefined) {
+            clearReminderTimer(id);
+        }
 
+        const updated = await dataAccess.updateTodo(id, updates);
+
+        if (updated) {
             logger.info('成功更新待办事项', {
                 todoId: id,
                 updates
@@ -663,8 +655,8 @@ ipcMain.handle('update-todo', (event, id, updates) => {
 
             broadcastTodosChanged();
 
-            todoLogger.update(id, updates, todo);
-            return todo;
+            todoLogger.update(id, updates, updated);
+            return updated;
         }
 
         logger.warn('待办事项未找到，无法更新', {
@@ -686,21 +678,18 @@ ipcMain.handle('update-todo', (event, id, updates) => {
 });
 
 // 批量重新排序（仅更新 visible 项的 sortOrder，保留所有待办）
-ipcMain.handle('reorder-todos', (event, orderedIds) => {
+ipcMain.handle('reorder-todos', async (event, orderedIds) => {
     ipcLogger.incoming('reorder-todos', { orderedIds });
     try {
         logger.info('开始重新排序待办事项', {
             count: orderedIds.length
         });
 
-        orderedIds.forEach((id, index) => {
-            const todo = todos.find(t => t.id === id);
-            if (todo) todo.sortOrder = index;
-        });
+        const updatedTodos = await dataAccess.reorderTodos(orderedIds);
 
         logger.info('成功重新排序待办事项');
         broadcastTodosChanged();
-        return [...todos];
+        return updatedTodos;
     } catch (error) {
         logger.error('重新排序待办事项失败', {
             error: error.message,
@@ -783,8 +772,11 @@ ipcMain.handle('compact-toggle-ontop', () => {
 });
 
 // 简约窗口专用的轻量数据获取（只返回关键字段，减少数据传输）
-ipcMain.handle('get-compact-todos', () => {
+ipcMain.handle('get-compact-todos', async () => {
     try {
+        // 从磁盘重新加载，以捕获 CLI 等外部进程的修改
+        dataAccess.reload();
+        const todos = dataAccess.getTodos();
         return todos.map(t => ({
             id: t.id,
             title: t.title,
@@ -795,13 +787,17 @@ ipcMain.handle('get-compact-todos', () => {
         }));
     } catch (error) {
         logger.error('获取简约窗口待办失败', { error: error.message });
-        return todos;
+        return [];
     }
 });
 
-app.whenReady().then(() => {
+function getAppDisplayName() {
+    return isDev ? '待办事项提醒 开发版' : '待办事项提醒';
+}
+
+app.whenReady().then(async () => {
     // 设置应用名称
-    app.setName('待办事项提醒');
+    app.setName(getAppDisplayName());
 
     // 初始化 logger（日志放在软件所在目录）
     // 不传入 userDataPath，让 logger.js 使用软件所在目录
@@ -812,6 +808,10 @@ app.whenReady().then(() => {
         logFile: logPaths.logFile,
         isDev
     });
+
+    // 初始化数据库
+    await dataAccess.init();
+    logger.info('数据库已初始化');
 
     createWindow();
     // 启动时立即创建系统托盘图标
@@ -842,9 +842,10 @@ app.on('activate', () => {
     }
 });
 
-// 退出前清理系统托盘
+// 退出前清理系统托盘和数据库连接
 app.on('before-quit', () => {
     destroyTray();
+    dataAccess.close();
 });
 
 // 打开日志文件或日志目录
@@ -926,4 +927,9 @@ ipcMain.handle('get-log-paths', () => {
         ipcLogger.error('get-log-paths', error);
         throw error;
     }
+});
+
+// 判断是否为开发版（让渲染进程也能感知）
+ipcMain.handle('is-dev', () => {
+    return isDev;
 });

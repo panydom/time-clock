@@ -54,4 +54,6 @@ contextBridge.exposeInMainWorld('electron', {
         ipcRenderer.on('todos-changed', handler);
         return () => ipcRenderer.removeListener('todos-changed', handler);
     },
+    // 判断是否为开发模式
+    isDev: () => ipcRenderer.invoke('is-dev'),
 });

@@ -76,7 +76,7 @@ export function useTodos() {
                 timeoutPromise
             ]);
 
-            if (data && data.length > 0) {
+            if (data) {
                 setTodos(data);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
                 setInitialLoadComplete(true);

@@ -1,0 +1,259 @@
+const initSqlJs = require('sql.js');
+const path = require('path');
+const fs = require('fs');
+
+class DataAccess {
+    constructor() {
+        this.db = null;
+        this.dbPath = null;
+        this.SQL = null;
+    }
+
+    // 初始化数据库连接
+    async init() {
+        if (this.db) return this.db;
+
+        // 初始化 SQL.js（支持从环境变量注入 WASM 二进制，用于 CLI 单文件打包）
+        const initConfig = {};
+        if (process.env.SQL_WASM_BASE64) {
+            initConfig.wasmBinary = Buffer.from(process.env.SQL_WASM_BASE64, 'base64');
+        }
+        this.SQL = await initSqlJs(initConfig);
+
+        // CLI 打包环境使用 exe 所在目录，开发/桌面环境使用当前工作目录
+        const dataDir = process.env.CLI_BUNDLED
+            ? path.join(path.dirname(process.execPath), 'data')
+            : path.join(process.cwd(), 'data');
+        
+        if (!fs.existsSync(dataDir)) {
+            fs.mkdirSync(dataDir, { recursive: true });
+        }
+
+        this.dbPath = path.join(dataDir, 'todos.db');
+
+        // 加载或创建数据库
+        if (fs.existsSync(this.dbPath)) {
+            const buffer = fs.readFileSync(this.dbPath);
+            this.db = new this.SQL.Database(buffer);
+        } else {
+            this.db = new this.SQL.Database();
+            this.createTables();
+            this.save();
+        }
+        
+        return this.db;
+    }
+
+    createTables() {
+        this.db.run(`
+            CREATE TABLE IF NOT EXISTS todos (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                reminderTime TEXT,
+                repeat TEXT,
+                completed INTEGER DEFAULT 0,
+                reminded INTEGER DEFAULT 0,
+                createdAt TEXT,
+                sortOrder INTEGER DEFAULT 0,
+                pinned INTEGER DEFAULT 0
+            );
+        `);
+        
+        this.db.run(`
+            CREATE INDEX IF NOT EXISTS idx_todos_sortOrder ON todos(sortOrder);
+        `);
+        
+        this.db.run(`
+            CREATE INDEX IF NOT EXISTS idx_todos_completed ON todos(completed);
+        `);
+    }
+
+    // 保存数据库到文件
+    save() {
+        const data = this.db.export();
+        const buffer = Buffer.from(data);
+        fs.writeFileSync(this.dbPath, buffer);
+    }
+
+    // 获取所有待办事项
+    getTodos() {
+        const stmt = this.db.prepare('SELECT * FROM todos ORDER BY sortOrder ASC');
+        const rows = [];
+        while (stmt.step()) {
+            rows.push(stmt.getAsObject());
+        }
+        stmt.free();
+        return rows.map(row => this.rowToTodo(row));
+    }
+
+    // 根据ID获取待办事项
+    getTodoById(id) {
+        const stmt = this.db.prepare('SELECT * FROM todos WHERE id = ?');
+        stmt.bind([id]);
+        if (stmt.step()) {
+            const row = stmt.getAsObject();
+            stmt.free();
+            return this.rowToTodo(row);
+        }
+        stmt.free();
+        return null;
+    }
+
+    // 添加待办事项
+    addTodo(todo) {
+        // 不修改入参，自动生成缺失的 ID 和创建时间
+        const enriched = {
+            id: require('crypto').randomUUID(),
+            createdAt: new Date().toISOString(),
+            ...todo,
+        };
+        const row = this.todoToRow(enriched);
+        this.db.run(`
+            INSERT INTO todos (id, title, reminderTime, repeat, completed, reminded, createdAt, sortOrder, pinned)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [row.id, row.title, row.reminderTime, row.repeat, row.completed, row.reminded, row.createdAt, row.sortOrder, row.pinned]);
+        
+        this.save();
+        return this.getTodoById(row.id);
+    }
+
+    // 更新待办事项
+    updateTodo(id, updates) {
+        const fields = [];
+        const values = [];
+        
+        if (updates.title !== undefined) {
+            fields.push('title = ?');
+            values.push(updates.title);
+        }
+        if (updates.reminderTime !== undefined) {
+            fields.push('reminderTime = ?');
+            values.push(updates.reminderTime instanceof Date
+                ? updates.reminderTime.toISOString()
+                : updates.reminderTime);
+        }
+        if (updates.repeat !== undefined) {
+            fields.push('repeat = ?');
+            values.push(updates.repeat);
+        }
+        if (updates.completed !== undefined) {
+            fields.push('completed = ?');
+            values.push(updates.completed ? 1 : 0);
+        }
+        if (updates.reminded !== undefined) {
+            fields.push('reminded = ?');
+            values.push(updates.reminded ? 1 : 0);
+        }
+        if (updates.sortOrder !== undefined) {
+            fields.push('sortOrder = ?');
+            values.push(updates.sortOrder);
+        }
+        if (updates.pinned !== undefined) {
+            fields.push('pinned = ?');
+            values.push(updates.pinned ? 1 : 0);
+        }
+        
+        if (fields.length === 0) return this.getTodoById(id);
+        
+        values.push(id);
+        this.db.run(`UPDATE todos SET ${fields.join(', ')} WHERE id = ?`, values);
+        
+        this.save();
+        return this.getTodoById(id);
+    }
+
+    // 删除待办事项
+    deleteTodo(id) {
+        this.db.run('DELETE FROM todos WHERE id = ?', [id]);
+        this.save();
+        return true;
+    }
+
+    // 批量替换待办事项
+    replaceTodos(newTodos) {
+        this.db.run('DELETE FROM todos');
+        
+        const stmt = this.db.prepare(`
+            INSERT INTO todos (id, title, reminderTime, repeat, completed, reminded, createdAt, sortOrder, pinned)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
+        
+        for (const todo of newTodos) {
+            const row = this.todoToRow(todo);
+            stmt.run([row.id, row.title, row.reminderTime, row.repeat, row.completed, row.reminded, row.createdAt, row.sortOrder, row.pinned]);
+        }
+        stmt.free();
+        
+        this.save();
+        return this.getTodos();
+    }
+
+    // 重新排序
+    reorderTodos(orderedIds) {
+        const stmt = this.db.prepare('UPDATE todos SET sortOrder = ? WHERE id = ?');
+        
+        orderedIds.forEach((id, index) => {
+            stmt.run([index, id]);
+        });
+        stmt.free();
+        
+        this.save();
+        return this.getTodos();
+    }
+
+    // 数据库行转换为待办对象
+    rowToTodo(row) {
+        return {
+            id: row.id,
+            title: row.title,
+            reminderTime: row.reminderTime,
+            repeat: row.repeat,
+            completed: row.completed === 1,
+            reminded: row.reminded === 1,
+            createdAt: row.createdAt,
+            sortOrder: row.sortOrder,
+            pinned: row.pinned === 1
+        };
+    }
+
+    // 待办对象转换为数据库行
+    // 注意：sql.js 不支持 Date 类型绑定，必须转为字符串
+    todoToRow(todo) {
+        return {
+            id: todo.id,
+            title: todo.title,
+            reminderTime: todo.reminderTime instanceof Date
+                ? todo.reminderTime.toISOString()
+                : todo.reminderTime,
+            repeat: todo.repeat,
+            completed: todo.completed ? 1 : 0,
+            reminded: todo.reminded ? 1 : 0,
+            createdAt: todo.createdAt instanceof Date
+                ? todo.createdAt.toISOString()
+                : todo.createdAt,
+            sortOrder: todo.sortOrder ?? 0,
+            pinned: todo.pinned ? 1 : 0
+        };
+    }
+
+    // 从磁盘重新加载数据库（用于 CLI 修改后同步到 GUI 主进程）
+    reload() {
+        if (this.db && this.dbPath && fs.existsSync(this.dbPath)) {
+            this.db.close();
+            const buffer = fs.readFileSync(this.dbPath);
+            this.db = new this.SQL.Database(buffer);
+        }
+    }
+
+    // 关闭数据库连接
+    close() {
+        if (this.db) {
+            this.save();
+            this.db.close();
+            this.db = null;
+        }
+    }
+}
+
+// 导出单例
+module.exports = new DataAccess();
