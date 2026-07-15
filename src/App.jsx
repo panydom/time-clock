@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Modal, Radio } from '@arco-design/web-react';
 import { TodoForm } from './components/TodoForm';
 import { TodoList } from './components/TodoList';
+import { TitleBar } from './components/TitleBar';
 import { useTodos } from './hooks/useTodos.mjs';
 import './App.css';
 
@@ -205,6 +206,7 @@ function App() {
 
     return (
         <div className="App">
+            <TitleBar />
             <header className="App-header">
                 <div className="header-content">
                     <h1>待办事项提醒</h1>

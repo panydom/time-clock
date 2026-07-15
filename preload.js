@@ -7,6 +7,16 @@ contextBridge.exposeInMainWorld('electron', {
     deleteTodo: (id) => ipcRenderer.invoke('delete-todo', id),
     updateTodo: (id, todo) => ipcRenderer.invoke('update-todo', id, todo),
     reorderTodos: (orderedIds) => ipcRenderer.invoke('reorder-todos', orderedIds),
+    // 窗口控制
+    minimize: () => ipcRenderer.send('window-minimize'),
+    maximize: () => ipcRenderer.send('window-maximize'),
+    close: () => ipcRenderer.send('window-close'),
+    isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
+    onMaximizeChange: (callback) => {
+        const handler = (_event, isMaximized) => callback(isMaximized);
+        ipcRenderer.on('window-maximize-change', handler);
+        return () => ipcRenderer.removeListener('window-maximize-change', handler);
+    },
     // 监听主进程发来的跳转待办事件
     onFocusTodo: (callback) => {
         const handler = (_event, todoId) => callback(todoId);

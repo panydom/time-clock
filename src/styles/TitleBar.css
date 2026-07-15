@@ -1,0 +1,124 @@
+/* ==============================================
+   Custom Title Bar
+   ============================================== */
+.title-bar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    -webkit-app-region: drag;
+    user-select: none;
+    position: relative;
+    z-index: 1000;
+}
+
+/* 标题栏左侧 — 图标 + 文字 */
+.title-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.title-bar-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--color-accent);
+    flex-shrink: 0;
+}
+
+.title-bar-text {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-text);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 中间占位 */
+.title-bar-center {
+    flex: 1;
+}
+
+/* 窗口控制按钮组 */
+.title-bar-controls {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    -webkit-app-region: no-drag;
+    margin-right: -8px;
+}
+
+.title-bar-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    border-radius: 0;
+    transition: background 0.15s, color 0.15s;
+    position: relative;
+    padding: 0;
+}
+
+.title-bar-btn svg {
+    display: block;
+}
+
+.title-bar-btn:hover {
+    color: var(--color-text);
+    background: var(--color-border);
+}
+
+.title-bar-btn:active {
+    transform: none;
+}
+
+/* 关闭按钮 — 悬停红色 */
+.title-bar-btn-close:hover {
+    background: #e81123;
+    color: #fff;
+}
+
+.title-bar-btn-close:active {
+    background: #bf0f1d;
+    color: #fff;
+}
+
+/* 暗色主题适配 */
+@media (prefers-color-scheme: dark) {
+    .title-bar {
+        background: #1c1917;
+        border-bottom-color: #292524;
+    }
+
+    .title-bar-text {
+        color: #f5f5f4;
+    }
+
+    .title-bar-btn {
+        color: #a8a29e;
+    }
+
+    .title-bar-btn:hover {
+        color: #f5f5f4;
+        background: #292524;
+    }
+
+    .title-bar-btn-close:hover {
+        background: #e81123;
+        color: #fff;
+    }
+}

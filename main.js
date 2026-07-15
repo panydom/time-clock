@@ -28,11 +28,20 @@ function createWindow() {
         width: 1200,
         height: 800,
         icon: path.join(__dirname, 'public/icon.png'),
+        frame: false,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             nodeIntegration: false,
             contextIsolation: true,
         },
+    });
+
+    mainWindow.on('maximize', () => {
+        mainWindow?.webContents.send('window-maximize-change', true);
+    });
+
+    mainWindow.on('unmaximize', () => {
+        mainWindow?.webContents.send('window-maximize-change', false);
     });
 
     let startUrl;
@@ -530,6 +539,27 @@ ipcMain.handle('reorder-todos', (event, orderedIds) => {
         });
         throw error;
     }
+});
+
+// ========== 窗口控制 IPC（全局注册，避免重复监听） ==========
+ipcMain.on('window-minimize', () => {
+    mainWindow?.minimize();
+});
+
+ipcMain.on('window-maximize', () => {
+    if (mainWindow?.isMaximized()) {
+        mainWindow.unmaximize();
+    } else {
+        mainWindow?.maximize();
+    }
+});
+
+ipcMain.on('window-close', () => {
+    mainWindow?.close();
+});
+
+ipcMain.handle('window-is-maximized', () => {
+    return mainWindow?.isMaximized() ?? false;
 });
 
 app.whenReady().then(() => {
