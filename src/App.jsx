@@ -14,6 +14,7 @@ function App() {
     const [todoToDelete, setTodoToDelete] = useState(null);
     const [clearAllModalVisible, setClearAllModalVisible] = useState(false);
     const [createModalVisible, setCreateModalVisible] = useState(false);
+    const [closeConfirmVisible, setCloseConfirmVisible] = useState(false);
     const [filter, setFilter] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [focusTodoId, setFocusTodoId] = useState(null);
@@ -54,6 +55,36 @@ function App() {
             return cleanup;
         }
     }, []);
+
+    // 监听主进程发起的关闭确认请求
+    useEffect(() => {
+        if (!window.electron?.onCloseConfirm) {
+            console.warn('window.electron.onCloseConfirm is not available');
+            return;
+        }
+        const cleanup = window.electron.onCloseConfirm(() => {
+            setCloseConfirmVisible(true);
+        });
+        return cleanup;
+    }, []);
+
+    const handleCloseConfirmExit = async () => {
+        setCloseConfirmVisible(false);
+        if (window.electron?.closeApp) {
+            await window.electron.closeApp();
+        }
+    };
+
+    const handleCloseConfirmTray = async () => {
+        setCloseConfirmVisible(false);
+        if (window.electron?.minimizeToTray) {
+            await window.electron.minimizeToTray();
+        }
+    };
+
+    const handleCloseConfirmCancel = () => {
+        setCloseConfirmVisible(false);
+    };
 
     const handleAddTodo = async (todoData) => {
         try {
@@ -197,7 +228,7 @@ function App() {
     // 键盘快捷键：Enter 聚焦搜索，Esc 清空搜索
     const handleSearchShortcut = useCallback((e) => {
         // 如果弹窗开着，不处理快捷键
-        if (deleteModalVisible || clearAllModalVisible || createModalVisible) return;
+        if (deleteModalVisible || clearAllModalVisible || createModalVisible || closeConfirmVisible) return;
 
         if (e.key === 'Enter') {
             const tag = document.activeElement?.tagName?.toLowerCase();
@@ -217,7 +248,7 @@ function App() {
                 searchInputRef.current?.blur();
             }
         }
-    }, [searchQuery, deleteModalVisible, clearAllModalVisible, createModalVisible]);
+    }, [searchQuery, deleteModalVisible, clearAllModalVisible, createModalVisible, closeConfirmVisible]);
 
     useEffect(() => {
         window.addEventListener('keydown', handleSearchShortcut);
@@ -383,8 +414,8 @@ function App() {
                 visible={createModalVisible}
                 onCancel={handleCancelCreate}
                 footer={null}
-                width={520}                                maskClosable={false}
-                            >
+                width={520} maskClosable={false}
+            >
                 <TodoForm onSubmit={handleCreateFromModal} />
             </Modal>
 
@@ -410,6 +441,54 @@ function App() {
                 focusOk
             >
                 <p>确定要清除所有"{filterLabel}"待办事项吗？{searchQuery.trim() ? `(当前搜索 "${searchQuery.trim()}" 范围内的共 ${filteredTodos.length} 项)` : ''}此操作不可恢复。</p>
+            </Modal>
+
+            {/* 关闭确认弹窗 */}
+            <Modal
+                title={<span style={{ fontSize: '1.05rem', fontWeight: 600 }}>关闭应用</span>}
+                visible={closeConfirmVisible}
+                onCancel={handleCloseConfirmCancel}
+                footer={null}
+                maskClosable={false}
+                style={{ width: 340 }}
+            >
+                <div className="close-confirm">
+                    <div className="close-confirm-icon">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 9v4" /><path d="M12 17h.01" />
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        </svg>
+                    </div>
+                    <p className="close-confirm-text">
+                        关闭后将继续在后台接收提醒
+                    </p>
+                    <div className="close-confirm-actions">
+                        <button
+                            className="close-confirm-btn close-confirm-btn-tray"
+                            onClick={handleCloseConfirmTray}
+                        >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M5 12h14" /><rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            </svg>
+                            最小化到托盘
+                        </button>
+                        <button
+                            className="close-confirm-btn close-confirm-btn-exit"
+                            onClick={handleCloseConfirmExit}
+                        >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M18 6L6 18" /><path d="M6 6l12 12" />
+                            </svg>
+                            退出应用
+                        </button>
+                    </div>
+                    <button
+                        className="close-confirm-cancel"
+                        onClick={handleCloseConfirmCancel}
+                    >
+                        取消
+                    </button>
+                </div>
             </Modal>
 
             <ShortcutsHint />

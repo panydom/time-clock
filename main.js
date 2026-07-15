@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Notification, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Notification, shell, Menu, Tray } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./logger');
@@ -7,6 +7,7 @@ const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./lo
 const isDev = !app.isPackaged;
 
 let mainWindow;
+let tray = null;
 let todos = [];
 let reminderTimers = {}; // todoId → setTimeout ID
 
@@ -61,10 +62,70 @@ function createWindow() {
         mainWindow.webContents.openDevTools();
     }
 
+    // 拦截窗口关闭事件，改为询问用户
+    mainWindow.on('close', (event) => {
+        // 允许通过 close-app IPC 触发的关闭
+        if (mainWindow._forceClose) {
+            return;
+        }
+        event.preventDefault();
+        logger.info('拦截关闭事件，询问用户操作');
+        mainWindow?.webContents.send('show-close-confirm');
+    });
+
     mainWindow.on('closed', () => {
         logger.info('主窗口已关闭');
         mainWindow = null;
     });
+}
+
+// ========== 系统托盘（Tray） ==========
+function createTray() {
+    if (tray) return;
+    const iconPath = path.join(__dirname, 'public/icon.png');
+    try {
+        tray = new Tray(iconPath);
+        const contextMenu = Menu.buildFromTemplate([
+            {
+                label: '显示窗口',
+                click: () => {
+                    mainWindow?.show();
+                    mainWindow?.focus();
+                }
+            },
+            { type: 'separator' },
+            {
+                label: '退出',
+                click: () => {
+                    mainWindow._forceClose = true;
+                    app.quit();
+                }
+            }
+        ]);
+        tray.setToolTip('待办事项提醒');
+        tray.setContextMenu(contextMenu);
+        tray.on('double-click', () => {
+            mainWindow?.show();
+            mainWindow?.focus();
+        });
+        logger.info('系统托盘已创建');
+    } catch (error) {
+        logger.error('创建系统托盘失败', { error: error.message });
+    }
+}
+
+function destroyTray() {
+    if (tray) {
+        tray.destroy();
+        tray = null;
+        logger.info('系统托盘已销毁');
+    }
+}
+
+function minimizeToTray() {
+    logger.info('最小化到系统托盘');
+    createTray();
+    mainWindow?.hide();
 }
 
 // 检查是否需要提醒（每秒轮询）
@@ -555,7 +616,25 @@ ipcMain.on('window-maximize', () => {
 });
 
 ipcMain.on('window-close', () => {
-    mainWindow?.close();
+    // 拦截，改为通知渲染进程显示确认弹窗
+    if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('show-close-confirm');
+    }
+});
+
+ipcMain.handle('close-app', () => {
+    logger.info('用户选择退出应用');
+    destroyTray();
+    if (mainWindow) {
+        mainWindow._forceClose = true;
+        mainWindow.close();
+    } else {
+        app.quit();
+    }
+});
+
+ipcMain.handle('minimize-to-tray', () => {
+    minimizeToTray();
 });
 
 ipcMain.handle('window-is-maximized', () => {
@@ -601,6 +680,11 @@ app.on('activate', () => {
     if (mainWindow === null) {
         createWindow();
     }
+});
+
+// 退出前清理系统托盘
+app.on('before-quit', () => {
+    destroyTray();
 });
 
 // 打开日志文件或日志目录

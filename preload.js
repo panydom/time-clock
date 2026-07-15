@@ -11,11 +11,19 @@ contextBridge.exposeInMainWorld('electron', {
     minimize: () => ipcRenderer.send('window-minimize'),
     maximize: () => ipcRenderer.send('window-maximize'),
     close: () => ipcRenderer.send('window-close'),
+    closeApp: () => ipcRenderer.invoke('close-app'),
+    minimizeToTray: () => ipcRenderer.invoke('minimize-to-tray'),
     isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
     onMaximizeChange: (callback) => {
         const handler = (_event, isMaximized) => callback(isMaximized);
         ipcRenderer.on('window-maximize-change', handler);
         return () => ipcRenderer.removeListener('window-maximize-change', handler);
+    },
+    // 主进程发起关闭确认请求
+    onCloseConfirm: (callback) => {
+        const handler = () => callback();
+        ipcRenderer.on('show-close-confirm', handler);
+        return () => ipcRenderer.removeListener('show-close-confirm', handler);
     },
     // 监听主进程发来的跳转待办事件
     onFocusTodo: (callback) => {
