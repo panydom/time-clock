@@ -44,17 +44,44 @@ class DataAccess {
         // 如果指定了新的 dataDir 且新路径无数据库，但旧位置有已有的数据库文件，
         // 自动将其复制到新位置，确保用户升级应用时已有数据不丢失。
         if (dataDir && !fs.existsSync(this.dbPath)) {
-            const oldDataDir = process.env.CLI_BUNDLED
-                ? path.join(path.dirname(process.execPath), 'data')
-                : path.join(process.cwd(), 'data');
-            const oldDbPath = path.join(oldDataDir, 'todos.db');
+            // 检查多个可能的旧数据位置
+            const possibleOldDirs = [];
 
-            if (fs.existsSync(oldDbPath)) {
-                try {
-                    fs.copyFileSync(oldDbPath, this.dbPath);
-                    console.log('[DataAccess] 已从旧位置迁移数据库:', oldDbPath, '->', this.dbPath);
-                } catch (err) {
-                    console.error('[DataAccess] 数据库迁移失败:', err.message);
+            // 1) CLI 打包：exe 所在目录的 data/
+            if (process.env.CLI_BUNDLED) {
+                possibleOldDirs.push(path.join(path.dirname(process.execPath), 'data'));
+            }
+
+            // 2) 默认 CWD：当前工作目录的 data/
+            possibleOldDirs.push(path.join(process.cwd(), 'data'));
+
+            // 3) Electron 用户数据目录（v0.0.5 及之前版本）
+            const appData = process.env.APPDATA || '';
+            if (appData) {
+                // 基于 productName
+                possibleOldDirs.push(path.join(appData, 'TimeClock', 'data'));
+                // 基于 appId
+                possibleOldDirs.push(path.join(appData, 'com.yiliaoliao.timeclock', 'data'));
+                // 开发环境 Electron 默认
+                possibleOldDirs.push(path.join(appData, 'Electron', 'data'));
+            }
+
+            // 去重并检查每个旧路径
+            const checked = new Set();
+            for (const oldDir of possibleOldDirs) {
+                const resolved = path.resolve(oldDir);
+                if (checked.has(resolved)) continue;
+                checked.add(resolved);
+
+                const oldDbPath = path.join(resolved, 'todos.db');
+                if (fs.existsSync(oldDbPath)) {
+                    try {
+                        fs.copyFileSync(oldDbPath, this.dbPath);
+                        console.log('[DataAccess] 已从旧位置迁移数据库:', oldDbPath, '->', this.dbPath);
+                        break; // 只迁移第一个找到的
+                    } catch (err) {
+                        console.error('[DataAccess] 数据库迁移失败:', err.message);
+                    }
                 }
             }
         }

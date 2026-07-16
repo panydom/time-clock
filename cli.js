@@ -2,6 +2,7 @@
 
 const dataAccess = require('./data-access');
 const { program } = require('commander');
+const { getRegistryDataDir } = require('./registry');
 
 // CLI命令定义
 program
@@ -13,7 +14,15 @@ program
 
 // 初始化数据库的辅助函数
 async function initDB() {
-    await dataAccess.init();
+    // 优先使用注册表中的数据目录（与 GUI 共享同一数据库）
+    const registryPath = getRegistryDataDir();
+    if (registryPath) {
+        // 注册表路径是 GUI 写入的完整路径（含 /data），直接使用
+        await dataAccess.init(registryPath);
+    } else {
+        // 无注册表配置，使用默认行为
+        await dataAccess.init();
+    }
 }
 
 // 列出所有待办事项

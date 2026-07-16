@@ -30,6 +30,7 @@
             "data-access.js",
             "logger.js",
             "preload.js",
+            "registry.js",
             "package.json",
             "public/**/*"
         ],

@@ -26,7 +26,7 @@ Function DataDirPage
     ${NSD_CreateLabel} 0 36u 100% 12u "请选择一个不会被重新安装过程删除的目录："
     Pop $3
 
-    ; 读取已有配置，如果没有则使用默认值
+    ; 读取已有配置（注册表中存储的是基目录，不含 \data），如果没有则使用默认值
     ReadRegStr $4 HKCU "Software\TimeClock" "DataPath"
     ${If} $4 == ""
         StrCpy $4 "$APPDATA\TimeClock"
@@ -124,9 +124,40 @@ Page custom AddToPathPage AddToPathPageLeave
         Delete "$INSTDIR\time-clock.bat"
 
     ; 保存数据目录到注册表（HKCU，无需管理员权限）
-    DetailPrint "保存数据存储路径..."
-    WriteRegStr HKCU "Software\TimeClock" "DataPath" "$DataDirValue"
-    DetailPrint "数据目录: $DataDirValue"
+    ; 注意：/data 子目录是实际存放数据库文件的路径，与 data-access.js 保持一致
+    DetailPrint "创建并保存数据存储路径..."
+    
+    ; 确保数据目录存在（含 /data 子目录，与代码逻辑一致）
+    CreateDirectory "$DataDirValue\data"
+    
+    ; 将完整的数据目录路径（含 /data 子目录）写入注册表
+    ; 这样 main.js 和 cli.js 都读取同一个路径，实现数据共享
+    WriteRegStr HKCU "Software\TimeClock" "DataPath" "$DataDirValue\data"
+    DetailPrint "数据目录: $DataDirValue\data"
+    
+    ; ── 迁移已有数据 ──
+    ; 如果用户在旧版路径（app.getPath('userData')/data）有数据，自动迁移到新目录
+    ; 旧路径1: %APPDATA%\TimeClock\data  （基于 productName）
+    ; 旧路径2: %APPDATA%\com.yiliaoliao.timeclock\data  （基于 appId）
+    ; 旧路径3: 安装目录下的 data（纯便携模式）
+    
+    IfFileExists "$APPDATA\TimeClock\data\todos.db" 0 +5
+        DetailPrint "发现旧版数据：%APPDATA%\TimeClock\data"
+        CopyFiles /SILENT "$APPDATA\TimeClock\data\todos.db" "$DataDirValue\data\"
+        Delete "$APPDATA\TimeClock\data\todos.db"
+        DetailPrint "已将旧版数据迁移到新目录"
+    
+    IfFileExists "$APPDATA\com.yiliaoliao.timeclock\data\todos.db" 0 +5
+        DetailPrint "发现旧版数据：%APPDATA%\com.yiliaoliao.timeclock\data"
+        CopyFiles /SILENT "$APPDATA\com.yiliaoliao.timeclock\data\todos.db" "$DataDirValue\data\"
+        Delete "$APPDATA\com.yiliaoliao.timeclock\data\todos.db"
+        DetailPrint "已将旧版数据迁移到新目录"
+    
+    IfFileExists "$INSTDIR\data\todos.db" 0 +5
+        DetailPrint "发现旧版便携数据：$INSTDIR\data"
+        CopyFiles /SILENT "$INSTDIR\data\todos.db" "$DataDirValue\data\"
+        Delete "$INSTDIR\data\todos.db"
+        DetailPrint "已将旧版便携数据迁移到新目录"
 
     ; 添加到 PATH（如果用户勾选了）
     ${If} $AddToPathSelected == "true"

@@ -4,6 +4,7 @@ const fs = require('fs');
 const https = require('https');
 const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./logger');
 const dataAccess = require('./data-access');
+const { getRegistryDataDir, setRegistryDataDir } = require('./registry');
 
 // 使用 Electron 原生的 app.isPackaged 判断环境，比 electron-is-dev 更可靠
 const isDev = !app.isPackaged;
@@ -891,10 +892,32 @@ app.whenReady().then(async () => {
         isDev
     });
 
-    // 初始化数据库（使用用户数据目录，确保重装后数据不丢失）
-    const userDataDir = path.join(app.getPath('userData'), 'data');
-    await dataAccess.init(userDataDir);
-    logger.info('数据库已初始化', { dataDir: userDataDir });
+    // ── 确定数据目录 ──
+    // 优先级：1) 注册表（由安装程序写入） 2) Electron 默认用户数据目录
+    // 确保 GUI 与 CLI 共享同一个数据库，实现双向互通
+    let dataDir = null;
+
+    // 读取安装程序写入注册表的路径
+    const registryPath = getRegistryDataDir();
+    if (registryPath && fs.existsSync(registryPath)) {
+        dataDir = registryPath;
+        logger.info('使用注册表中的数据目录', { dataDir });
+    } else {
+        // 回退到 Electron 默认用户数据目录 + /data
+        dataDir = path.join(app.getPath('userData'), 'data');
+        logger.info('使用 Electron 默认数据目录', { dataDir });
+
+        // 将路径写回注册表，让 CLI 后续也能找到
+        try {
+            setRegistryDataDir(dataDir);
+            logger.info('已将数据目录写入注册表', { dataDir });
+        } catch (err) {
+            logger.warn('写入注册表失败（不影响运行）', { error: err.message });
+        }
+    }
+
+    await dataAccess.init(dataDir);
+    logger.info('数据库已初始化', { dataDir });
 
     createWindow();
     // 启动时立即创建系统托盘图标
