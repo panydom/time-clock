@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.6](///compare/v0.0.5...v0.0.6) (2026-07-16)
+
+
+### Features
+
+* 简约窗口置顶标记 0bf029a
+* 简约视图快捷刷新 53e9e2f
+* 开发环境数据隔离 5a80278
+
 ### [0.0.5](///compare/v0.0.5-alpha.0...v0.0.5) (2026-07-16)
 
 
