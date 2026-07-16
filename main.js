@@ -470,7 +470,7 @@ async function calculateNextReminder(fromTime, repeat) {
 
 // 计算第一次提醒时间
 // reminderTime 作为最小开始时间（锚点），第一次提醒必须是 >= 该时间且 > 当前时间的下一个周期对齐点
-function calculateFirstReminder(baseTime, repeat) {
+async function calculateFirstReminder(baseTime, repeat) {
     const now = new Date();
     const base = new Date(baseTime);
 
