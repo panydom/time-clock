@@ -891,9 +891,10 @@ app.whenReady().then(async () => {
         isDev
     });
 
-    // 初始化数据库
-    await dataAccess.init();
-    logger.info('数据库已初始化');
+    // 初始化数据库（使用用户数据目录，确保重装后数据不丢失）
+    const userDataDir = path.join(app.getPath('userData'), 'data');
+    await dataAccess.init(userDataDir);
+    logger.info('数据库已初始化', { dataDir: userDataDir });
 
     createWindow();
     // 启动时立即创建系统托盘图标

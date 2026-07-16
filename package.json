@@ -22,7 +22,7 @@
     },
     "build": {
         "productName": "TimeClock",
-        "appId": "com.example.timeclock",
+        "appId": "com.yiliaoliao.timeclock",
         "files": [
             "dist/**/*",
             "main.js",

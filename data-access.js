@@ -10,7 +10,13 @@ class DataAccess {
     }
 
     // 初始化数据库连接
-    async init() {
+    // @param {string} [dataDir] - 可选的自定义数据存储目录。
+    //   如果传入，数据库将存储在此目录下（如 Electron 的 userData）。
+    //   此目录在应用重装和卸载后均不会被删除，确保已有数据安全保留。
+    //   如果未传入，自动选择：
+    //     - CLI 单文件打包：exe 所在目录的 data/
+    //     - 开发/桌面环境：当前工作目录的 data/
+    async init(dataDir) {
         if (this.db) return this.db;
 
         // 初始化 SQL.js（支持从环境变量注入 WASM 二进制，用于 CLI 单文件打包）
@@ -20,16 +26,38 @@ class DataAccess {
         }
         this.SQL = await initSqlJs(initConfig);
 
-        // CLI 打包环境使用 exe 所在目录，开发/桌面环境使用当前工作目录
-        const dataDir = process.env.CLI_BUNDLED
-            ? path.join(path.dirname(process.execPath), 'data')
-            : path.join(process.cwd(), 'data');
-        
-        if (!fs.existsSync(dataDir)) {
-            fs.mkdirSync(dataDir, { recursive: true });
+        // ── 确定数据目录 ──
+        // 优先级：1) 传入的 dataDir  2) CLI 打包内置逻辑  3) 默认当前工作目录
+        const finalDataDir = dataDir || (
+            process.env.CLI_BUNDLED
+                ? path.join(path.dirname(process.execPath), 'data')
+                : path.join(process.cwd(), 'data')
+        );
+
+        if (!fs.existsSync(finalDataDir)) {
+            fs.mkdirSync(finalDataDir, { recursive: true });
         }
 
-        this.dbPath = path.join(dataDir, 'todos.db');
+        this.dbPath = path.join(finalDataDir, 'todos.db');
+
+        // ── 平滑迁移 ──
+        // 如果指定了新的 dataDir 且新路径无数据库，但旧位置有已有的数据库文件，
+        // 自动将其复制到新位置，确保用户升级应用时已有数据不丢失。
+        if (dataDir && !fs.existsSync(this.dbPath)) {
+            const oldDataDir = process.env.CLI_BUNDLED
+                ? path.join(path.dirname(process.execPath), 'data')
+                : path.join(process.cwd(), 'data');
+            const oldDbPath = path.join(oldDataDir, 'todos.db');
+
+            if (fs.existsSync(oldDbPath)) {
+                try {
+                    fs.copyFileSync(oldDbPath, this.dbPath);
+                    console.log('[DataAccess] 已从旧位置迁移数据库:', oldDbPath, '->', this.dbPath);
+                } catch (err) {
+                    console.error('[DataAccess] 数据库迁移失败:', err.message);
+                }
+            }
+        }
 
         // 加载或创建数据库
         if (fs.existsSync(this.dbPath)) {

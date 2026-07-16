@@ -144,3 +144,6 @@ data
 
 # CLI standalone exe build output
 cli-dist
+.merkle-snapshot.json
+nul
+NUL
