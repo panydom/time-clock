@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.5](///compare/v0.0.5-alpha.0...v0.0.5) (2026-07-16)
+
+
+### Features
+
+* 构建数据目录 f4942d3
+* 添加工作日和季度 25e27c9
+* 添加命令行版本 d1fe628
+* 展示版本号 0d59408
+* 支持全局环境变量 58d2b29
+
 ### [0.0.5-alpha.1](///compare/v0.0.5-alpha.0...v0.0.5-alpha.1) (2026-07-16)
 
 
