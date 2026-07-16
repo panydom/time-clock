@@ -59,6 +59,19 @@
     line-height: 1.6;
 }
 
+/* 版本号标签 */
+.title-bar-version {
+    font-size: 0.65rem;
+    font-weight: 500;
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: var(--color-border);
+    color: var(--color-text-secondary);
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+    line-height: 1.6;
+}
+
 /* 中间占位 */
 .title-bar-center {
     flex: 1;
@@ -122,6 +135,11 @@
 
     .title-bar-text {
         color: #f5f5f4;
+    }
+
+    .title-bar-version {
+        background: #292524;
+        color: #a8a29e;
     }
 
     .title-bar-btn {

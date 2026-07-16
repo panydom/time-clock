@@ -56,4 +56,6 @@ contextBridge.exposeInMainWorld('electron', {
     },
     // 判断是否为开发模式
     isDev: () => ipcRenderer.invoke('is-dev'),
+    // 获取应用版本号
+    getAppVersion: () => ipcRenderer.invoke('get-app-version'),
 });

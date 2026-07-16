@@ -412,11 +412,17 @@
         .footer {
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
             padding: 8px 16px 10px 16px;
             border-top: 1px solid rgba(0, 0, 0, 0.06);
             flex-shrink: 0;
             gap: 8px;
+        }
+
+        .footer-version {
+            font-size: 0.68rem;
+            color: #a8a29e;
+            flex-shrink: 0;
         }
 
         .footer-btn {
@@ -558,6 +564,7 @@
                 </svg>
                 打开主窗口
             </button>
+            <span class="footer-version" id="appVersion"></span>
         </div>
     </div>
 
@@ -825,6 +832,16 @@
         // ==============================================
         // Init
         // ==============================================
+        // 获取版本号
+        if (window.electron && window.electron.getAppVersion) {
+            window.electron.getAppVersion().then(version => {
+                const versionEl = document.getElementById('appVersion');
+                if (versionEl && version) {
+                    versionEl.textContent = 'v' + version;
+                }
+            }).catch(() => {});
+        }
+
         // Initial fetch
         fetchTodos();
 

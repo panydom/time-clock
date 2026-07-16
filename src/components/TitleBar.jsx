@@ -38,6 +38,7 @@ const AppIcon = () => (
 export function TitleBar() {
     const [isMaximized, setIsMaximized] = useState(false);
     const [isDevMode, setIsDevMode] = useState(false);
+    const [appVersion, setAppVersion] = useState('');
 
     useEffect(() => {
         // 查询当前窗口是否已最大化
@@ -50,6 +51,13 @@ export function TitleBar() {
             window.electron.isDev()
                 .then(setIsDevMode)
                 .catch(() => setIsDevMode(false));
+        }
+
+        // 获取应用版本号
+        if (window.electron?.getAppVersion) {
+            window.electron.getAppVersion()
+                .then(setAppVersion)
+                .catch(() => setAppVersion(''));
         }
 
         // 监听最大化/还原事件
@@ -87,6 +95,7 @@ export function TitleBar() {
                 <span className="title-bar-text">
                     待办事项 · 时间管理
                     {isDevMode && <span className="title-bar-dev-badge">开发版</span>}
+                    {appVersion && <span className="title-bar-version">v{appVersion}</span>}
                 </span>
             </div>
 

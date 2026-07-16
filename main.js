@@ -1039,3 +1039,8 @@ ipcMain.handle('get-log-paths', () => {
 ipcMain.handle('is-dev', () => {
     return isDev;
 });
+
+// 获取应用版本号
+ipcMain.handle('get-app-version', () => {
+    return require('./package.json').version;
+});
