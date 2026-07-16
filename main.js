@@ -192,6 +192,19 @@ function createCompactWindow() {
     // 加载简约窗口 HTML
     compactWindow.loadFile(compactPath);
 
+    // 开发模式：支持 Ctrl+R / F5 刷新简约窗口，方便实时预览修改
+    if (isDev) {
+        compactWindow.webContents.on('before-input-event', (event, input) => {
+            if (input.key === 'r' && (input.control || input.meta)) {
+                compactWindow.reload();
+                event.preventDefault();
+            } else if (input.key === 'F5') {
+                compactWindow.reload();
+                event.preventDefault();
+            }
+        });
+    }
+
     compactWindow.once('ready-to-show', () => {
         compactWindow.show();
         compactWindow.focus();
