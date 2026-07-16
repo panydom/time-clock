@@ -893,26 +893,32 @@ app.whenReady().then(async () => {
     });
 
     // ── 确定数据目录 ──
-    // 优先级：1) 注册表（由安装程序写入） 2) Electron 默认用户数据目录
+    // 开发环境：使用项目目录下的 data/，与生产环境数据完全隔离
+    // 生产环境：优先级 1) 注册表（由安装程序写入） 2) Electron 默认用户数据目录
     // 确保 GUI 与 CLI 共享同一个数据库，实现双向互通
     let dataDir = null;
 
-    // 读取安装程序写入注册表的路径
-    const registryPath = getRegistryDataDir();
-    if (registryPath && fs.existsSync(registryPath)) {
-        dataDir = registryPath;
-        logger.info('使用注册表中的数据目录', { dataDir });
+    if (isDev) {
+        dataDir = path.join(__dirname, 'data');
+        logger.info('开发环境：使用项目目录下的数据目录', { dataDir });
     } else {
-        // 回退到 Electron 默认用户数据目录 + /data
-        dataDir = path.join(app.getPath('userData'), 'data');
-        logger.info('使用 Electron 默认数据目录', { dataDir });
+        // 读取安装程序写入注册表的路径
+        const registryPath = getRegistryDataDir();
+        if (registryPath && fs.existsSync(registryPath)) {
+            dataDir = registryPath;
+            logger.info('使用注册表中的数据目录', { dataDir });
+        } else {
+            // 回退到 Electron 默认用户数据目录 + /data
+            dataDir = path.join(app.getPath('userData'), 'data');
+            logger.info('使用 Electron 默认数据目录', { dataDir });
 
-        // 将路径写回注册表，让 CLI 后续也能找到
-        try {
-            setRegistryDataDir(dataDir);
-            logger.info('已将数据目录写入注册表', { dataDir });
-        } catch (err) {
-            logger.warn('写入注册表失败（不影响运行）', { error: err.message });
+            // 将路径写回注册表，让 CLI 后续也能找到
+            try {
+                setRegistryDataDir(dataDir);
+                logger.info('已将数据目录写入注册表', { dataDir });
+            } catch (err) {
+                logger.warn('写入注册表失败（不影响运行）', { error: err.message });
+            }
         }
     }
 
