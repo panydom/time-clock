@@ -60,7 +60,7 @@ program.command('list')
 program.command('add <title>')
     .description('添加新的待办事项')
     .option('-t, --time <time>', '提醒时间 (格式: YYYY-MM-DD HH:mm 或 "tomorrow 9:00" 或 YYYY-MM-DDTHH:mm)')
-    .option('-r, --repeat <interval>', '重复周期 (minutely, hourly, daily, weekly, monthly, yearly)')
+    .option('-r, --repeat <interval>', '重复周期 (minutely, hourly, daily, weekly, monthly, quarterly, yearly, weekdays)')
     .option('-p, --pin', '置顶待办')
     .action(async (title, options) => {
         await initDB();
@@ -149,7 +149,7 @@ program.command('update <id>')
     .description('更新待办事项')
     .option('-t, --title <title>', '新的标题')
     .option('-m, --time <time>', '新的提醒时间')
-    .option('-r, --repeat <interval>', '新的重复周期')
+    .option('-r, --repeat <interval>', '新的重复周期 (minutely, hourly, daily, weekly, monthly, quarterly, yearly, weekdays)')
     .option('-p, --pin', '置顶待办')
     .option('-u, --unpin', '取消置顶')
     .action(async (id, options) => {

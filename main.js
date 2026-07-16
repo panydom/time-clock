@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, Notification, shell, Menu, Tray } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const https = require('https');
 const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./logger');
 const dataAccess = require('./data-access');
 
@@ -11,6 +12,7 @@ let mainWindow;
 let compactWindow = null;
 let tray = null;
 let reminderTimers = {}; // todoId → setTimeout ID
+const processingReminders = new Set(); // 防止同一待办被并发执行提醒
 
 function createWindow() {
     logger.info('开始创建主窗口', {
@@ -242,6 +244,9 @@ async function checkReminders() {
         // 如果该任务已有精确延时器在等待，跳过轮询处理
         if (reminderTimers[todo.id]) return;
 
+        // 如果该任务正在执行提醒中，跳过避免重复触发
+        if (processingReminders.has(todo.id)) return;
+
         const reminderTime = new Date(todo.reminderTime);
         const remainingMs = reminderTime.getTime() - now.getTime();
 
@@ -315,37 +320,45 @@ function clearReminderTimer(todoId) {
 
 // 执行提醒并处理后续（通知 + 重复任务的下一次计算）
 async function executeReminder(todo) {
-    logger.info('执行提醒', {
-        todoId: todo.id,
-        title: todo.title,
-        reminderTime: todo.reminderTime
-    });
+    // 防止同一待办被并发执行（checkReminders 轮询与精确延时器可能同时触发）
+    if (processingReminders.has(todo.id)) return;
+    processingReminders.add(todo.id);
 
-    // 先清除延时器引用，避免重复触发
-    clearReminderTimer(todo.id);
-
-    showNotification(todo.title, todo.id);
-
-    // 更新数据库
-    const updates = { reminded: true };
-    
-    // 如果有重复设置，基于锚点时间计算下一次提醒，保持周期对齐
-    if (todo.repeat) {
-        const nextTime = calculateNextReminder(todo.reminderTime, todo.repeat);
-        updates.reminderTime = nextTime;
-        updates.reminded = false;
-
-        logger.info('设置重复任务的下一次提醒', {
+    try {
+        logger.info('执行提醒', {
             todoId: todo.id,
-            originalTime: todo.reminderTime,
-            nextTime
+            title: todo.title,
+            reminderTime: todo.reminderTime
         });
-    }
-    
-    await dataAccess.updateTodo(todo.id, updates);
 
-    // 通知所有窗口同步更新
-    broadcastTodosChanged();
+        // 先清除延时器引用，避免重复触发
+        clearReminderTimer(todo.id);
+
+        showNotification(todo.title, todo.id);
+
+        // 更新数据库
+        const updates = { reminded: true };
+        
+        // 如果有重复设置，基于锚点时间计算下一次提醒，保持周期对齐
+        if (todo.repeat) {
+            const nextTime = await calculateNextReminder(todo.reminderTime, todo.repeat);
+            updates.reminderTime = nextTime;
+            updates.reminded = false;
+
+            logger.info('设置重复任务的下一次提醒', {
+                todoId: todo.id,
+                originalTime: todo.reminderTime,
+                nextTime
+            });
+        }
+        
+        await dataAccess.updateTodo(todo.id, updates);
+
+        // 通知所有窗口同步更新
+        broadcastTodosChanged();
+    } finally {
+        processingReminders.delete(todo.id);
+    }
 }
 
 // 为即将到期的任务创建精确的 setTimeout 延时器
@@ -372,8 +385,55 @@ function scheduleExactReminder(todo) {
     }
 }
 
+// 判断指定日期是否为工作日（基于中国法定节假日 API）
+// type.type: 0=工作日, 1=周末, 2=法定假日, 3=调休上班日
+async function fetchHolidayInfo(dateStr) {
+    return new Promise((resolve, reject) => {
+        https.get(`https://timor.tech/api/holiday/info/${dateStr}`, { timeout: 5000 }, (res) => {
+            let data = '';
+            res.on('data', chunk => data += chunk);
+            res.on('end', () => {
+                try {
+                    resolve(JSON.parse(data));
+                } catch (e) {
+                    reject(e);
+                }
+            });
+        }).on('error', reject).on('timeout', function() {
+            this.destroy();
+            reject(new Error('请求超时'));
+        });
+    });
+}
+
+function formatDate(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+async function isWorkDay(date) {
+    const dateStr = formatDate(date);
+    try {
+        const result = await fetchHolidayInfo(dateStr);
+        if (result && result.code === 0 && result.type) {
+            // type.type: 0=工作日, 1=周末, 2=法定假日, 3=调休上班日
+            return result.type.type === 0 || result.type.type === 3;
+        }
+    } catch (err) {
+        logger.debug('获取节假日信息失败，降级为周末判断', {
+            date: dateStr,
+            error: err.message
+        });
+    }
+    // 降级：简单跳过周六周日
+    const day = date.getDay();
+    return day !== 0 && day !== 6;
+}
+
 // 根据当前 reminderTime（锚点时间）和周期，计算下一次提醒时间
-function calculateNextReminder(fromTime, repeat) {
+async function calculateNextReminder(fromTime, repeat) {
     const next = new Date(fromTime);
     switch (repeat) {
         case 'minutely':
@@ -391,8 +451,18 @@ function calculateNextReminder(fromTime, repeat) {
         case 'monthly':
             next.setMonth(next.getMonth() + 1);
             break;
+        case 'quarterly':
+            next.setMonth(next.getMonth() + 3);
+            break;
         case 'yearly':
             next.setFullYear(next.getFullYear() + 1);
+            break;
+        case 'weekdays':
+            next.setDate(next.getDate() + 1);
+            // 跳过非法定工作日：法定假日跳过，调休上班日算工作日
+            while (!(await isWorkDay(next))) {
+                next.setDate(next.getDate() + 1);
+            }
             break;
     }
     return next;
@@ -433,6 +503,18 @@ function calculateFirstReminder(baseTime, repeat) {
             break;
         case 'yearly':
             while (next <= now) next.setFullYear(next.getFullYear() + 1);
+            break;
+        case 'quarterly':
+            while (next <= now) next.setMonth(next.getMonth() + 3);
+            break;
+        case 'weekdays':
+            while (next <= now) {
+                next.setDate(next.getDate() + 1);
+                // 跳过非法定工作日：法定假日跳过，调休上班日算工作日
+                while (!(await isWorkDay(next))) {
+                    next.setDate(next.getDate() + 1);
+                }
+            }
             break;
     }
     return next;
@@ -478,7 +560,7 @@ ipcMain.handle('add-todo', async (event, todo) => {
         if (todo.repeat && todo.repeat !== 'none') {
             if (reminderTime) {
                 // reminderTime 作为锚点（最小开始时间），计算下一个 >= 锚点且 > 当前时间的周期对齐点
-                reminderTime = calculateFirstReminder(reminderTime, todo.repeat);
+                reminderTime = await calculateFirstReminder(reminderTime, todo.repeat);
                 logger.debug('计算重复任务提醒时间', {
                     originalTime: todo.reminderTime,
                     calculatedTime: reminderTime,
@@ -488,10 +570,10 @@ ipcMain.handle('add-todo', async (event, todo) => {
                 // 未指定锚点时间，从当前时间开始计算下一次提醒
                 const now = new Date();
                 let current = now;
-                reminderTime = calculateNextReminder(current, todo.repeat);
+                reminderTime = await calculateNextReminder(current, todo.repeat);
                 while (reminderTime <= current) {
                     current = new Date(reminderTime.getTime() + 1);
-                    reminderTime = calculateNextReminder(current, todo.repeat);
+                    reminderTime = await calculateNextReminder(current, todo.repeat);
                 }
             }
         }

@@ -76,7 +76,9 @@ function TodoItemContent({ todo, onDelete, onToggle, onTogglePin, focusId, dragH
             daily: '\u6bcf\u5929',
             weekly: '\u6bcf\u5468',
             monthly: '\u6bcf\u6708',
+            quarterly: '\u6bcf\u4e2a\u5b63\u5ea6',
             yearly: '\u6bcf\u5e74',
+            weekdays: '\u5de5\u4f5c\u65e5',
         };
         return labels[repeat] || '\u4e0d\u91cd\u590d';
     };

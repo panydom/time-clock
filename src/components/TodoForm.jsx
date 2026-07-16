@@ -100,7 +100,9 @@ export function TodoForm({ onSubmit }) {
                         <Option value="daily">每天</Option>
                         <Option value="weekly">每周</Option>
                         <Option value="monthly">每月</Option>
+                        <Option value="quarterly">每个季度</Option>
                         <Option value="yearly">每年</Option>
+                        <Option value="weekdays">工作日</Option>
                     </Select>
                 </Form.Item>
 
