@@ -17,6 +17,22 @@ let tray = null;
 let reminderTimers = {}; // todoId → setTimeout ID
 const processingReminders = new Set(); // 防止同一待办被并发执行提醒
 
+// ========== 单实例锁 ==========
+const gotTheLock = app.requestSingleInstanceLock();
+
+if (!gotTheLock) {
+    app.quit();
+} else {
+    app.on('second-instance', () => {
+        logger.info('检测到第二个实例启动，聚焦已有主窗口');
+        if (mainWindow) {
+            if (!mainWindow.isVisible()) mainWindow.show();
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+        }
+    });
+}
+
 function createWindow() {
     logger.info('开始创建主窗口', {
         width: 1200,
