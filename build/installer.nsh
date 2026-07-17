@@ -5,6 +5,24 @@
 !include nsDialogs.nsh
 !include LogicLib.nsh
 !include WinMessages.nsh
+!include WordFunc.nsh
+
+; ── MessageBox 返回值常量（NSIS 不内置，需手动定义）──
+!ifndef IDYES
+    !define IDYES 6
+!endif
+!ifndef IDNO
+    !define IDNO 7
+!endif
+!ifndef IDCANCEL
+    !define IDCANCEL 2
+!endif
+!ifndef IDRETRY
+    !define IDRETRY 4
+!endif
+!ifndef IDOK
+    !define IDOK 1
+!endif
 
 ; ── 页面变量 ──
 Var AddToPathCheckbox
@@ -17,32 +35,44 @@ Function DataDirPage
     nsDialogs::Create 1018
     Pop $0
 
-    ${NSD_CreateLabel} 0 6u 100% 10u "选择数据存储目录"
+    ${NSD_CreateLabel} 0 20u 100% 10u "待办事项数据将持久化存储在此目录中，重装应用不会丢失。"
     Pop $1
 
-    ${NSD_CreateLabel} 0 20u 100% 10u "待办事项数据将持久化存储在此目录中，重装应用不会丢失。"
+    ${NSD_CreateLabel} 0 36u 100% 12u "请选择一个不会被重新安装过程删除的目录："
     Pop $2
 
-    ${NSD_CreateLabel} 0 36u 100% 12u "请选择一个不会被重新安装过程删除的目录："
-    Pop $3
-
     ; 读取已有配置（注册表中存储的是基目录，不含 \data），如果没有则使用默认值
-    ReadRegStr $4 HKCU "Software\TimeClock" "DataPath"
-    ${If} $4 == ""
-        StrCpy $4 "$APPDATA\TimeClock"
+    ReadRegStr $3 HKCU "Software\TimeClock" "DataPath"
+    ${If} $3 == ""
+        StrCpy $3 "$APPDATA\TimeClock"
+    ${Else}
+        ; 检查路径是否以\data结尾，如果是则去掉它
+        StrLen $0 $3
+        IntOp $0 $0 - 5  ; \data 是5个字符
+        ${If} $0 >= 0
+            StrCpy $1 $3 5 $0  ; 获取最后5个字符
+            StrCmp $1 "\\data" 0 +2
+            StrCpy $3 $3 $0  ; 去掉最后的\data
+        ${EndIf}
     ${EndIf}
 
-    ${NSD_CreateDirRequest} 0 52u 80% 12u $4
+    ${NSD_CreateDirRequest} 0 52u 80% 12u $3
     Pop $DataDirRequest
 
     ${NSD_CreateBrowseButton} 82% 52u 18% 12u "浏览..."
-    Pop $5
-    ${NSD_OnClick} $5 DataDirBrowse
+    Pop $4
+    ${NSD_OnClick} $4 DataDirBrowse
 
-    ${NSD_CreateLabel} 0 68u 100% 20u "提示：选择非系统盘（如 D:\MyTimeClockData）可以更好地保护数据安全。$\r$\n$APPDATA\TimeClock 是默认推荐位置。"
+    ${NSD_CreateLabel} 0 68u 100% 20u "提示：选择非系统盘（如 D:\\MyTimeClockData）可以更好地保护数据安全。"
+    Pop $0
+    ${NSD_CreateLabel} 0 82u 100% 20u "$APPDATA\\TimeClock 是默认推荐位置。"
+    Pop $5
+
+    ; 显示实际的数据存储路径给用户
+    ${NSD_CreateLabel} 0 90u 100% 20u "实际数据存储路径：$DataDirValue\\data"
     Pop $6
 
-    nsDialogs::Show
+nsDialogs::Show
 FunctionEnd
 
 Function DataDirBrowse
@@ -60,7 +90,7 @@ Function DataDirPageLeave
     StrCpy $DataDirValue $0
     ; 验证目录不为空
     ${If} $0 == ""
-        StrCpy $DataDirValue "$APPDATA\TimeClock"
+        StrCpy $DataDirValue "$APPDATA\\TimeClock"
     ${EndIf}
 FunctionEnd
 
@@ -72,17 +102,14 @@ Function AddToPathPage
     ${NSD_CreateLabel} 0 6u 100% 10u "配置 CLI 环境变量"
     Pop $1
 
-    ${NSD_CreateLabel} 0 20u 100% 10u "选择是否将 TimeClock 命令行工具添加到系统 PATH。"
+    ${NSD_CreateLabel} 0 22u 100% 30u "将安装目录添加到系统的 PATH 环境变量中，可以在命令行中直接运行 time-clock 命令。"
     Pop $2
 
-    ${NSD_CreateLabel} 0 36u 100% 32u "TimeClock 提供了命令行工具 time-clock-cli，将安装目录添加到 PATH 环境变量后，您可以直接在终端中运行 time-clock-cli 来管理待办事项，无需进入安装目录。"
-    Pop $3
-
-    ${NSD_CreateCheckbox} 0 72u 100% 12u "将 TimeClock CLI 添加到系统 PATH 环境变量"
+    ${NSD_CreateCheckbox} 0 55u 100% 12u "添加到 PATH 环境变量"
     Pop $AddToPathCheckbox
     ${NSD_Check} $AddToPathCheckbox
 
-    nsDialogs::Show
+nsDialogs::Show
 FunctionEnd
 
 Function AddToPathPageLeave
@@ -94,9 +121,59 @@ Function AddToPathPageLeave
     ${EndIf}
 FunctionEnd
 
-; ── 初始化变量 ──
+; ── 初始化变量 & 进程检测（在页面展示前执行）──
 !macro customInit
     StrCpy $AddToPathSelected "true"
+
+    ; 静默安装跳过进程检测
+    IfSilent cinit_done
+
+    cinit_loop:
+        ; 使用 /FO CSV 格式检测进程
+        ; 找到进程 → 输出以 " 开头（CSV 引号）
+        ; 未找到 → 输出以 I 开头（INFO: No tasks...）
+        nsExec::ExecToStack 'tasklist /FI "IMAGENAME eq TimeClock.exe" /NH /FO CSV'
+        Pop $0  ; 退出码（不使用，不可靠）
+        Pop $1  ; 输出内容
+
+        ; 检查 nsExec 是否出错
+        StrCmp $0 "error" cinit_not_found
+        StrCmp $0 "timeout" cinit_not_found
+
+        ; 取输出第一个字符
+        StrCpy $2 $1 1
+        StrCmp $2 '"' 0 cinit_not_found
+
+        ; 进程正在运行 → 弹窗询问
+        MessageBox MB_YESNOCANCEL|MB_ICONEXCLAMATION \
+            "检测到 TimeClock 正在运行。$\r$\n$\r$\n点击 [是] 强制关闭程序并继续安装$\r$\n点击 [否] 重新检测$\r$\n点击 [取消] 退出安装" \
+            IDYES cinit_kill IDNO cinit_loop
+        ; IDCANCEL 落到下一条指令
+        Abort "安装已取消"
+
+    cinit_kill:
+        DetailPrint "正在强制关闭 TimeClock 程序..."
+        nsExec::ExecToStack 'taskkill /F /IM TimeClock.exe'
+        Pop $0
+        Pop $1
+        StrCmp $0 "0" 0 cinit_kill_fail
+            ; kill 成功，等待进程退出后重新检测
+            DetailPrint "等待进程退出..."
+            Sleep 2000
+            Goto cinit_loop
+
+    cinit_kill_fail:
+        ; kill 失败，提示手动关闭
+        MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION \
+            "强制关闭 TimeClock 失败，请手动关闭程序后重试。$\r$\n$\r$\n点击 [重试] 重新检测$\r$\n点击 [取消] 退出安装" \
+            IDRETRY cinit_loop
+        ; IDCANCEL 落到下一条指令
+        Abort "安装已取消"
+
+    cinit_not_found:
+        DetailPrint "TimeClock 未在运行，继续安装..."
+
+    cinit_done:
 !macroend
 
 ; 注册自定义页面（目录选择 → 数据目录 → PATH → 安装）
@@ -109,55 +186,56 @@ Page custom AddToPathPage AddToPathPageLeave
 ; ════════════════════════════════════════════════
 
 !macro customInstall
+    ; 进程检测已在 customInit (.onInit) 中完成，此处直接进入安装流程
     DetailPrint "部署 CLI 命令行工具..."
 
     ; 从 resources 复制 CLI exe 到安装根目录
-    IfFileExists "$INSTDIR\resources\cli\time-clock-cli.exe" 0 +2
-        CopyFiles /SILENT "$INSTDIR\resources\cli\time-clock-cli.exe" "$INSTDIR\"
+    IfFileExists "$INSTDIR\\resources\\cli\\time-clock-cli.exe" 0 +2
+        CopyFiles /SILENT "$INSTDIR\\resources\\cli\\time-clock-cli.exe" "$INSTDIR\\"
 
     ; 复制 sql.js WASM 文件（兜底，正常情况下 CLI exe 已内置）
-    IfFileExists "$INSTDIR\resources\cli\sql-wasm.wasm" 0 +2
-        CopyFiles /SILENT "$INSTDIR\resources\cli\sql-wasm.wasm" "$INSTDIR\"
+    IfFileExists "$INSTDIR\\resources\\cli\\sql-wasm.wasm" 0 +2
+        CopyFiles /SILENT "$INSTDIR\\resources\\cli\\sql-wasm.wasm" "$INSTDIR\\"
 
     ; 删除旧的 bat 脚本（如果存在）
-    IfFileExists "$INSTDIR\time-clock.bat" 0 +2
-        Delete "$INSTDIR\time-clock.bat"
+    IfFileExists "$INSTDIR\\time-clock.bat" 0 +2
+        Delete "$INSTDIR\\time-clock.bat"
 
     ; 保存数据目录到注册表（HKCU，无需管理员权限）
     ; 注意：/data 子目录是实际存放数据库文件的路径，与 data-access.js 保持一致
     DetailPrint "创建并保存数据存储路径..."
-    
+
     ; 确保数据目录存在（含 /data 子目录，与代码逻辑一致）
-    CreateDirectory "$DataDirValue\data"
-    
+    CreateDirectory "$DataDirValue\\data"
+
     ; 将完整的数据目录路径（含 /data 子目录）写入注册表
     ; 这样 main.js 和 cli.js 都读取同一个路径，实现数据共享
-    WriteRegStr HKCU "Software\TimeClock" "DataPath" "$DataDirValue\data"
-    DetailPrint "数据目录: $DataDirValue\data"
-    
+    WriteRegStr HKCU "Software\\TimeClock" "DataPath" "$DataDirValue\\data"
+    DetailPrint "数据目录: $DataDirValue\\data"
+
     ; ── 迁移已有数据 ──
     ; 如果用户在旧版路径（app.getPath('userData')/data）有数据，自动迁移到新目录
-    ; 旧路径1: %APPDATA%\TimeClock\data  （基于 productName）
-    ; 旧路径2: %APPDATA%\com.yiliaoliao.timeclock\data  （基于 appId）
+    ; 旧路径1: %APPDATA%\\TimeClock\\data  （基于 productName）
+    ; 旧路径2: %APPDATA%\\com.yiliaoliao.timeclock\\data  （基于 appId）
     ; 旧路径3: 安装目录下的 data（纯便携模式）
-    
-    IfFileExists "$APPDATA\TimeClock\data\todos.db" 0 +5
-        DetailPrint "发现旧版数据：%APPDATA%\TimeClock\data"
-        CopyFiles /SILENT "$APPDATA\TimeClock\data\todos.db" "$DataDirValue\data\"
-        Delete "$APPDATA\TimeClock\data\todos.db"
-        DetailPrint "已将旧版数据迁移到新目录"
-    
-    IfFileExists "$APPDATA\com.yiliaoliao.timeclock\data\todos.db" 0 +5
-        DetailPrint "发现旧版数据：%APPDATA%\com.yiliaoliao.timeclock\data"
-        CopyFiles /SILENT "$APPDATA\com.yiliaoliao.timeclock\data\todos.db" "$DataDirValue\data\"
-        Delete "$APPDATA\com.yiliaoliao.timeclock\data\todos.db"
-        DetailPrint "已将旧版数据迁移到新目录"
-    
-    IfFileExists "$INSTDIR\data\todos.db" 0 +5
-        DetailPrint "发现旧版便携数据：$INSTDIR\data"
-        CopyFiles /SILENT "$INSTDIR\data\todos.db" "$DataDirValue\data\"
-        Delete "$INSTDIR\data\todos.db"
-        DetailPrint "已将旧版便携数据迁移到新目录"
+
+    IfFileExists "$APPDATA\\TimeClock\\data\\todos.db" 0 +5
+    DetailPrint "发现旧版数据：%APPDATA%\\TimeClock\\data"
+    CopyFiles /SILENT "$APPDATA\\TimeClock\\data\\todos.db" "$DataDirValue\\data\\"
+    Delete "$APPDATA\\TimeClock\\data\\todos.db"
+    DetailPrint "已将旧版数据迁移到新目录"
+
+    IfFileExists "$APPDATA\\com.yiliaoliao.timeclock\\data\\todos.db" 0 +5
+    DetailPrint "发现旧版数据：%APPDATA%\\com.yiliaoliao.timeclock\\data"
+    CopyFiles /SILENT "$APPDATA\\com.yiliaoliao.timeclock\\data\\todos.db" "$DataDirValue\\data\\"
+    Delete "$APPDATA\\com.yiliaoliao.timeclock\\data\\todos.db"
+    DetailPrint "已将旧版数据迁移到新目录"
+
+    IfFileExists "$INSTDIR\\data\\todos.db" 0 +5
+    DetailPrint "发现旧版便携数据：$INSTDIR\\data"
+    CopyFiles /SILENT "$INSTDIR\\data\\todos.db" "$DataDirValue\\data\\"
+    Delete "$INSTDIR\\data\\todos.db"
+    DetailPrint "已将旧版便携数据迁移到新目录"
 
     ; 添加到 PATH（如果用户勾选了）
     ${If} $AddToPathSelected == "true"
@@ -169,12 +247,57 @@ Page custom AddToPathPage AddToPathPageLeave
     DetailPrint "CLI 命令行工具部署完成"
 !macroend
 
+; ════════════════════════════════════════════════
+; 卸载宏
+; ════════════════════════════════════════════════
+
 !macro customUnInstall
+    Push $R0
+    Push $R1
+    
+    ; 仅在非 silent 模式下检测
+    ${IfNot} ${Silent}
+        uninstall_check_loop:
+            nsExec::ExecToStack 'tasklist /FI "IMAGENAME eq TimeClock.exe" 2>&1'
+            Pop $0
+            Pop $R1
+            
+            ; 检查结果是否包含 TimeClock.exe  
+            StrCpy $R0 $R1 12
+            ${If} $R0 == "TimeClock.exe"
+                ; 检测到程序正在运行，显示弹窗
+                MessageBox MB_YESNO|MB_ICONEXCLAMATION "检测到 TimeClock 正在运行$\r$\n$\r$\n点击 [是] 强制关闭程序并继续卸载$\r$\n点击 [否] 重试检测" IDNO uninstall_check_loop IDYES do_kill_un
+            ${Else}
+                Goto done_check_un
+            ${EndIf}
+            
+        do_kill_un:
+            DetailPrint "正在强制关闭 TimeClock 程序..."
+            nsExec::ExecToStack 'taskkill /F /IM TimeClock.exe'
+            Pop $0
+            ${If} $0 == 0
+                DetailPrint "TimeClock 程序已成功关闭"
+                Sleep 1000
+                Goto uninstall_check_loop
+            ${Else}
+                MessageBox MB_OK|MB_ICONEXCLAMATION "强制关闭 TimeClock 失败，请手动关闭程序后再继续卸载。"
+                Abort "无法关闭 TimeClock 程序"
+            ${EndIf}
+            
+            
+        done_check_un:
+            DetailPrint "TimeClock 未在运行，继续卸载..."
+    ${EndIf}
+    
+    Pop $R1
+    Pop $R0
+    ; 继续正常的卸载流程
+    
     ; 卸载时清理 CLI exe
-    IfFileExists "$INSTDIR\time-clock-cli.exe" 0 +2
-        Delete "$INSTDIR\time-clock-cli.exe"
-    IfFileExists "$INSTDIR\sql-wasm.wasm" 0 +2
-        Delete "$INSTDIR\sql-wasm.wasm"
+    IfFileExists "$INSTDIR\\time-clock-cli.exe" 0 +2
+        Delete "$INSTDIR\\time-clock-cli.exe"
+    IfFileExists "$INSTDIR\\sql-wasm.wasm" 0 +2
+        Delete "$INSTDIR\\sql-wasm.wasm"
 
     ; 从 PATH 中移除安装目录
     DetailPrint "正在从系统 PATH 环境变量中移除..."
@@ -183,10 +306,9 @@ Page custom AddToPathPage AddToPathPageLeave
 
     ; 清理注册表（用户卸载时清理，但保留数据文件）
     DetailPrint "清理注册表配置..."
-    DeleteRegKey HKCU "Software\TimeClock"
+    DeleteRegKey HKCU "Software\\TimeClock"
     DetailPrint "注册表配置已清理"
 !macroend
-
 
 ; ════════════════════════════════════════════════
 ; PATH 操作辅助宏
@@ -288,36 +410,12 @@ _AddToPath_Done:
         StrCpy $0 $0 "" 1
         Goto _RemoveFromPath_Rep1Loop
     _RemoveFromPath_Rep1Match:
-        StrCpy $0 $0 "" $6
-        Goto _RemoveFromPath_Rep1Loop
+    StrCpy $7 "$7"
+    StrCpy $0 $0 "" $6
+    Goto _RemoveFromPath_Rep1Loop
     _RemoveFromPath_Rep1Done:
-    StrCpy $0 $7
 
-    ; 字符串替换：将 ";${_DIR}" 替换为 ""
-    StrCpy $5 ";${_DIR}"
-    StrLen $6 $5
-    StrCpy $7 ""
-    _RemoveFromPath_Rep2Loop:
-        StrLen $2 $0
-        IntCmp $2 0 _RemoveFromPath_Rep2Done _RemoveFromPath_Rep2Done
-        StrCpy $2 $0 $6
-        StrCmp $2 $5 _RemoveFromPath_Rep2Match
-        StrCpy $2 $0 1
-        StrCpy $7 "$7$2"
-        StrCpy $0 $0 "" 1
-        Goto _RemoveFromPath_Rep2Loop
-    _RemoveFromPath_Rep2Match:
-        StrCpy $0 $0 "" $6
-        Goto _RemoveFromPath_Rep2Loop
-    _RemoveFromPath_Rep2Done:
-    StrCpy $0 $7
-
-    ; 如果 PATH 只剩下该目录本身，清空
-    ${If} $0 == "${_DIR}"
-        StrCpy $0 ""
-    ${EndIf}
-
-    WriteRegExpandStr HKCU "Environment" "Path" $0
+    WriteRegExpandStr HKCU "Environment" "Path" $7
     SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=5000
 
 _RemoveFromPath_Done:
