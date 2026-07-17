@@ -29,50 +29,65 @@ Var AddToPathCheckbox
 Var AddToPathSelected
 Var DataDirRequest
 Var DataDirValue
+Var DataPathLabel
 
 ; ── 自定义页面：数据存储目录 ──
 Function DataDirPage
     nsDialogs::Create 1018
     Pop $0
 
-    ${NSD_CreateLabel} 0 20u 100% 10u "待办事项数据将持久化存储在此目录中，重装应用不会丢失。"
-    Pop $1
+    ; 优先读取用户选择的基目录（不含 \data，新版本写入）
+    ReadRegStr $3 HKCU "Software\TimeClock" "DataBasePath"
+    StrCmp $3 "" 0 data_dir_ready
+        ; 回退：从旧版 DataPath（含 \data）剥离后缀
+        ReadRegStr $3 HKCU "Software\TimeClock" "DataPath"
+        StrCmp $3 "" 0 strip_data_suffix
+            StrCpy $3 "$APPDATA\TimeClock"
+            Goto data_dir_ready
+        strip_data_suffix:
+            StrLen $0 $3
+            IntOp $0 $0 - 5
+            IntCmp $0 0 data_dir_ready data_dir_ready check_suffix
+            check_suffix:
+            StrCpy $1 $3 5 $0
+            StrCmp $1 "\\data" 0 data_dir_ready
+            StrCpy $3 $3 $0
+    data_dir_ready:
 
-    ${NSD_CreateLabel} 0 36u 100% 12u "请选择一个不会被重新安装过程删除的目录："
-    Pop $2
+    ; 初始化 DataDirValue
+    StrCpy $DataDirValue $3
 
-    ; 读取已有配置（注册表中存储的是基目录，不含 \data），如果没有则使用默认值
-    ReadRegStr $3 HKCU "Software\TimeClock" "DataPath"
-    ${If} $3 == ""
-        StrCpy $3 "$APPDATA\TimeClock"
-    ${Else}
-        ; 检查路径是否以\data结尾，如果是则去掉它
-        StrLen $0 $3
-        IntOp $0 $0 - 5  ; \data 是5个字符
-        ${If} $0 >= 0
-            StrCpy $1 $3 5 $0  ; 获取最后5个字符
-            StrCmp $1 "\\data" 0 +2
-            StrCpy $3 $3 $0  ; 去掉最后的\data
-        ${EndIf}
-    ${EndIf}
+    ; 说明文字
+    ${NSD_CreateLabel} 0 10u 100% 12u "待办事项数据将存储在此目录下的 data 子文件夹中，重装不会丢失。"
+    Pop $0
 
-    ${NSD_CreateDirRequest} 0 52u 80% 12u $3
+    ; 目录选择框 + 浏览按钮
+    ${NSD_CreateDirRequest} 0 28u 80% 12u $3
     Pop $DataDirRequest
 
-    ${NSD_CreateBrowseButton} 82% 52u 18% 12u "浏览..."
-    Pop $4
-    ${NSD_OnClick} $4 DataDirBrowse
-
-    ${NSD_CreateLabel} 0 68u 100% 20u "提示：选择非系统盘（如 D:\\MyTimeClockData）可以更好地保护数据安全。"
+    ${NSD_CreateBrowseButton} 82% 28u 18% 12u "浏览..."
     Pop $0
-    ${NSD_CreateLabel} 0 82u 100% 20u "$APPDATA\\TimeClock 是默认推荐位置。"
-    Pop $5
+    ${NSD_OnClick} $0 DataDirBrowse
 
-    ; 显示实际的数据存储路径给用户
-    ${NSD_CreateLabel} 0 90u 100% 20u "实际数据存储路径：$DataDirValue\\data"
-    Pop $6
+    ; 实际数据存储路径预览（动态更新）
+    ${NSD_CreateLabel} 0 46u 100% 12u "实际数据存储位置：$3\data"
+    Pop $DataPathLabel
 
-nsDialogs::Show
+    ; 注册文本变更事件
+    ${NSD_OnChange} $DataDirRequest DataDirOnChange
+
+    ; 提示
+    ${NSD_CreateLabel} 0 64u 100% 12u "默认位置：$APPDATA\TimeClock"
+    Pop $0
+
+    nsDialogs::Show
+FunctionEnd
+
+Function DataDirOnChange
+    ; 用户修改目录时动态更新预览标签
+    ${NSD_GetText} $DataDirRequest $0
+    StrCpy $DataDirValue $0
+    SendMessage $DataPathLabel ${WM_SETTEXT} 0 "STR:实际数据存储位置：$0\data"
 FunctionEnd
 
 Function DataDirBrowse
@@ -88,9 +103,8 @@ FunctionEnd
 Function DataDirPageLeave
     ${NSD_GetText} $DataDirRequest $0
     StrCpy $DataDirValue $0
-    ; 验证目录不为空
     ${If} $0 == ""
-        StrCpy $DataDirValue "$APPDATA\\TimeClock"
+        StrCpy $DataDirValue "$APPDATA\TimeClock"
     ${EndIf}
 FunctionEnd
 
@@ -211,6 +225,8 @@ Page custom AddToPathPage AddToPathPageLeave
     ; 将完整的数据目录路径（含 /data 子目录）写入注册表
     ; 这样 main.js 和 cli.js 都读取同一个路径，实现数据共享
     WriteRegStr HKCU "Software\\TimeClock" "DataPath" "$DataDirValue\\data"
+    ; 同时存储用户选择的基目录（不含 \data），供安装器下次直接读取，无需剥离
+    WriteRegStr HKCU "Software\\TimeClock" "DataBasePath" "$DataDirValue"
     DetailPrint "数据目录: $DataDirValue\\data"
 
     ; ── 迁移已有数据 ──
