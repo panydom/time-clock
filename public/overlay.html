@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>待办提醒浮层</title>
+    <style>
+        /* ==============================================
+           Reset & Base
+           ============================================== */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+                'Microsoft YaHei', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #ffffff;
+            background: transparent;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            user-select: none;
+        }
+
+        /* ==============================================
+           Overlay Container
+           ============================================== */
+        #app {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 0 16px;
+            opacity: 0;
+            transform: translateX(20px) scale(0.95);
+            transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+        }
+
+        #app.visible {
+            opacity: 1;
+            transform: translateX(0) scale(1);
+            pointer-events: auto;
+        }
+
+        /* ==============================================
+           Card
+           ============================================== */
+        .card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 18px 12px 20px;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow:
+                0 4px 24px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            max-width: 420px;
+            min-width: 0;
+            position: relative;
+        }
+
+        .card:hover {
+            background: rgba(15, 23, 42, 0.85);
+            border-color: rgba(255, 255, 255, 0.18);
+            box-shadow:
+                0 6px 32px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            transform: translateY(-1px);
+        }
+
+        .card:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        /* ==============================================
+           Icon
+           ============================================== */
+        .icon-wrap {
+            flex-shrink: 0;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, rgba(5, 150, 105, 0.25), rgba(16, 185, 129, 0.15));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #34d399;
+            border: 1px solid rgba(52, 211, 153, 0.2);
+        }
+
+        .icon-wrap svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* ==============================================
+           Content
+           ============================================== */
+        .content {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .title {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.92);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.01em;
+        }
+
+        .countdown-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .countdown-label {
+            font-size: 0.7rem;
+            color: rgba(255, 255, 255, 0.4);
+            font-weight: 400;
+        }
+
+        .countdown {
+            font-size: 1.1rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: #34d399;
+            letter-spacing: 0.02em;
+            transition: color 0.3s;
+        }
+
+        .countdown.urgent {
+            color: #fbbf24;
+        }
+
+        .countdown.critical {
+            color: #f87171;
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        .countdown.expired {
+            color: #f87171;
+        }
+
+        /* ==============================================
+           Close button
+           ============================================== */
+        .close-btn {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.3);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            opacity: 0;
+            -webkit-app-region: no-drag;
+            app-region: no-drag;
+        }
+
+        .card:hover .close-btn {
+            opacity: 1;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .close-btn:active {
+            transform: scale(0.88);
+        }
+
+        .close-btn svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* ==============================================
+           Animations
+           ============================================== */
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* ==============================================
+           Drag region
+           ============================================== */
+        .drag-region {
+            -webkit-app-region: drag;
+            app-region: drag;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .no-drag {
+            -webkit-app-region: no-drag;
+            app-region: no-drag;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <div class="card drag-region" id="card" title="点击打开主窗口">
+            <div class="icon-wrap no-drag">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+            </div>
+            <div class="content">
+                <div class="title" id="todoTitle"></div>
+                <div class="countdown-row">
+                    <span class="countdown-label">剩余</span>
+                    <span class="countdown" id="countdownDisplay">--:--:--</span>
+                </div>
+            </div>
+            <button class="close-btn no-drag" id="closeBtn" title="关闭浮层">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M18 6L6 18" />
+                    <path d="M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==============================================
+        // Utilities
+        // ==============================================
+        function formatCountdown(reminderTime) {
+            const now = Date.now();
+            const target = new Date(reminderTime).getTime();
+            const diff = target - now;
+
+            if (diff <= 0) {
+                return '已过期';
+            }
+
+            const totalSeconds = Math.floor(diff / 1000);
+
+            if (diff < 24 * 60 * 60 * 1000) {
+                // Within 24 hours: HH:MM:SS
+                const hours = Math.floor(totalSeconds / 3600);
+                const minutes = Math.floor((totalSeconds % 3600) / 60);
+                const seconds = totalSeconds % 60;
+                return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            } else {
+                // Beyond 24 hours: X天 HH:MM
+                const days = Math.floor(diff / (24 * 60 * 60 * 1000));
+                const remainder = diff % (24 * 60 * 60 * 1000);
+                const hours = Math.floor(remainder / (60 * 60 * 1000));
+                const minutes = Math.floor((remainder % (60 * 60 * 1000)) / (60 * 1000));
+                return `${days}天 ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+            }
+        }
+
+        function getCountdownClass(reminderTime) {
+            const now = Date.now();
+            const target = new Date(reminderTime).getTime();
+            const diff = target - now;
+
+            if (diff <= 0) return 'expired';
+            if (diff < 60 * 1000) return 'critical'; // < 1 minute
+            if (diff < 10 * 60 * 1000) return 'urgent'; // < 10 minutes
+            return '';
+        }
+
+        // ==============================================
+        // App State
+        // ==============================================
+        let currentTodo = null;
+
+        // ==============================================
+        // DOM Elements
+        // ==============================================
+        const appEl = document.getElementById('app');
+        const todoTitleEl = document.getElementById('todoTitle');
+        const countdownDisplayEl = document.getElementById('countdownDisplay');
+        const cardEl = document.getElementById('card');
+        const closeBtn = document.getElementById('closeBtn');
+
+        // ==============================================
+        // Render
+        // ==============================================
+        function render() {
+            if (!currentTodo) {
+                appEl.classList.remove('visible');
+                return;
+            }
+
+            todoTitleEl.textContent = currentTodo.title;
+            countdownDisplayEl.textContent = formatCountdown(currentTodo.reminderTime);
+            countdownDisplayEl.className = `countdown ${getCountdownClass(currentTodo.reminderTime)}`;
+            appEl.classList.add('visible');
+        }
+
+        // ==============================================
+        // Event Handlers
+        // ==============================================
+        // Click card to open main window
+        cardEl.addEventListener('click', (e) => {
+            // Don't trigger if close button was clicked
+            if (e.target.closest('.close-btn')) return;
+            if (window.electron && window.electron.hideOverlayAndOpenMain) {
+                window.electron.hideOverlayAndOpenMain();
+            } else if (window.electron && window.electron.openMainWindow) {
+                window.electron.openMainWindow();
+            }
+        });
+
+        // Close button - hide the overlay for this session
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (window.electron && window.electron.closeOverlay) {
+                window.electron.closeOverlay();
+            }
+            currentTodo = null;
+            render();
+        });
+
+        // ==============================================
+        // IPC: Receive overlay updates from main process
+        // ==============================================
+        if (window.electron && window.electron.onOverlayUpdate) {
+            window.electron.onOverlayUpdate((todo) => {
+                if (todo) {
+                    currentTodo = todo;
+                } else {
+                    currentTodo = null;
+                }
+                render();
+            });
+        }
+
+        // ==============================================
+        // Countdown Tick (update every second)
+        // ==============================================
+        setInterval(() => {
+            if (currentTodo) {
+                render();
+            }
+        }, 1000);
+
+        // ==============================================
+        // Init: request initial state
+        // ==============================================
+        if (window.electron && window.electron.getOverlayState) {
+            window.electron.getOverlayState().then((todo) => {
+                currentTodo = todo;
+                render();
+            });
+        }
+    </script>
+</body>
+
+</html>

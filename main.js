@@ -11,6 +11,8 @@ const isDev = !app.isPackaged;
 
 let mainWindow;
 let compactWindow = null;
+let overlayWindow = null;
+let overlayEnabled = true; // 是否启用右下角浮层提醒
 let tray = null;
 let reminderTimers = {}; // todoId → setTimeout ID
 const processingReminders = new Set(); // 防止同一待办被并发执行提醒
@@ -85,6 +87,10 @@ function getCompactLabel() {
     return '显示简约窗口';
 }
 
+function getOverlayLabel() {
+    return overlayEnabled ? '关闭右下角浮层提醒' : '开启右下角浮层提醒';
+}
+
 function handleCompactTrayClick() {
     if (compactWindow && !compactWindow.isDestroyed() && compactWindow.isVisible()) {
         compactWindow.hide();
@@ -97,6 +103,7 @@ function handleCompactTrayClick() {
 function updateTrayMenu() {
     if (!tray || tray.isDestroyed()) return;
     const compactLabel = getCompactLabel();
+    const overlayLabel = getOverlayLabel();
     const contextMenu = Menu.buildFromTemplate([
         {
             label: '显示窗口',
@@ -114,10 +121,20 @@ function updateTrayMenu() {
         },
         { type: 'separator' },
         {
+            label: overlayLabel,
+            click: () => {
+                toggleOverlay();
+            }
+        },
+        { type: 'separator' },
+        {
             label: '退出',
             click: () => {
                 if (compactWindow && !compactWindow.isDestroyed()) {
                     compactWindow._forceClose = true;
+                }
+                if (overlayWindow && !overlayWindow.isDestroyed()) {
+                    overlayWindow._forceClose = true;
                 }
                 mainWindow._forceClose = true;
                 app.quit();
@@ -156,6 +173,159 @@ function minimizeToTray() {
     logger.info('最小化到系统托盘');
     createTray();
     mainWindow?.hide();
+}
+
+// ========== 右下角浮层提醒（Overlay） ==========
+/**
+ * 查找下一个即将到来的待办提醒
+ * 排除已完成的、已提醒过的、以及已过期的
+ * @returns {Object|null} 包含 id、title、reminderTime 的待办对象，或 null
+ */
+function findNextReminder() {
+    const todos = dataAccess.getTodos();
+    const now = new Date();
+
+    // 筛选：未完成、有提醒时间、尚未提醒过、且提醒时间在未来的
+    const upcoming = todos
+        .filter(t =>
+            !t.completed &&
+            t.reminderTime &&
+            !t.reminded &&
+            new Date(t.reminderTime).getTime() > now.getTime()
+        )
+        .map(t => ({
+            id: t.id,
+            title: t.title,
+            reminderTime: t.reminderTime,
+            repeat: t.repeat,
+        }))
+        .sort((a, b) =>
+            new Date(a.reminderTime).getTime() - new Date(b.reminderTime).getTime()
+        );
+
+    if (upcoming.length === 0) return null;
+
+    // 返回时间最近的一个
+    return upcoming[0];
+}
+
+/**
+ * 更新浮层内容：查找下一个提醒并推送到浮层窗口
+ */
+function updateOverlayContent() {
+    if (!overlayEnabled) {
+        // 如果用户关闭了浮层，直接隐藏
+        if (overlayWindow && !overlayWindow.isDestroyed()) {
+            overlayWindow.webContents.send('overlay-update', null);
+        }
+        return;
+    }
+
+    const next = findNextReminder();
+
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+        if (next) {
+            overlayWindow.webContents.send('overlay-update', next);
+            // 如果窗口已隐藏则显示
+            if (!overlayWindow.isVisible()) {
+                overlayWindow.showInactive(); // 显示但不抢焦点
+            }
+        } else {
+            overlayWindow.webContents.send('overlay-update', null);
+        }
+    }
+}
+
+function createOverlayWindow() {
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+        return;
+    }
+
+    const overlayPath = path.join(__dirname, 'public/overlay.html');
+    logger.info('创建浮层窗口', { overlayPath, exists: fs.existsSync(overlayPath) });
+
+    // 获取主显示器的尺寸，将浮层放置在右下角
+    const { screen } = require('electron');
+    const primaryDisplay = screen.getPrimaryDisplay();
+    const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
+
+    overlayWindow = new BrowserWindow({
+        width: 340,
+        height: 80,
+        x: screenWidth - 340 - 20, // 距右侧20px
+        y: screenHeight - 80 - 20, // 距底部20px
+        icon: path.join(__dirname, 'public/icon.png'),
+        frame: false,
+        transparent: true,
+        resizable: false,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        show: false, // 初始隐藏，有提醒时才显示
+        focusable: false, // 不抢焦点
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true,
+        },
+    });
+
+    // 加载浮层 HTML
+    overlayWindow.loadFile(overlayPath);
+
+    overlayWindow.once('ready-to-show', () => {
+        // 加载完成后立即更新内容
+        updateOverlayContent();
+        logger.info('浮层窗口已就绪');
+    });
+
+    overlayWindow.on('closed', () => {
+        logger.info('浮层窗口已销毁');
+        overlayWindow = null;
+    });
+
+    // 如果显示器尺寸变化（如拔插显示器），更新位置
+    screen.on('display-metrics-changed', () => {
+        repositionOverlay();
+    });
+}
+
+function repositionOverlay() {
+    if (!overlayWindow || overlayWindow.isDestroyed()) return;
+    const { screen } = require('electron');
+    const primaryDisplay = screen.getPrimaryDisplay();
+    const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
+    overlayWindow.setBounds({
+        x: screenWidth - 340 - 20,
+        y: screenHeight - 80 - 20,
+    });
+    logger.debug('浮层窗口位置已调整');
+}
+
+function toggleOverlay() {
+    overlayEnabled = !overlayEnabled;
+    logger.info('浮层提醒已切换', { enabled: overlayEnabled });
+
+    if (!overlayEnabled) {
+        // 关闭浮层
+        if (overlayWindow && !overlayWindow.isDestroyed()) {
+            overlayWindow.webContents.send('overlay-update', null);
+            overlayWindow.hide();
+        }
+    } else {
+        // 启用浮层，立即更新内容
+        updateOverlayContent();
+    }
+
+    updateTrayMenu();
+    return overlayEnabled;
+}
+
+function destroyOverlayWindow() {
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+        overlayWindow.destroy();
+        overlayWindow = null;
+        logger.info('浮层窗口已销毁');
+    }
 }
 
 // ========== 简约窗口（Compact Window） ==========
@@ -237,6 +407,8 @@ function broadcastTodosChanged() {
             win.webContents.send('todos-changed');
         }
     });
+    // 同时更新浮层内容
+    updateOverlayContent();
     logger.debug('已广播 todos-changed 事件', { windowCount: windows.length });
 }
 
@@ -837,6 +1009,28 @@ ipcMain.handle('window-is-maximized', () => {
     return mainWindow?.isMaximized() ?? false;
 });
 
+// ========== 浮层窗口 IPC ==========
+ipcMain.handle('get-overlay-state', () => {
+    return findNextReminder();
+});
+
+ipcMain.handle('close-overlay', () => {
+    toggleOverlay();
+    return overlayEnabled;
+});
+
+ipcMain.handle('hide-overlay-and-open-main', () => {
+    // 临时隐藏浮层（不改变 overlayEnabled 状态）
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+        overlayWindow.hide();
+    }
+    // 打开主窗口
+    if (mainWindow) {
+        mainWindow.show();
+        mainWindow.focus();
+    }
+});
+
 // ========== 简约窗口 IPC ==========
 ipcMain.handle('open-compact-window', () => {
     createCompactWindow();
@@ -941,10 +1135,15 @@ app.whenReady().then(async () => {
     createWindow();
     // 启动时立即创建系统托盘图标
     createTray();
+    // 启动时创建右下角浮层窗口
+    createOverlayWindow();
 
     // 每秒检查一次提醒
     logger.info('启动提醒检查定时器（1秒间隔）');
     setInterval(checkReminders, 1000);
+
+    // 每10秒更新一次浮层内容（确保倒计时和状态同步）
+    setInterval(updateOverlayContent, 10000);
 
     app.on('activate', () => {
         logger.debug('应用激活事件');
@@ -970,6 +1169,7 @@ app.on('activate', () => {
 // 退出前清理系统托盘和数据库连接
 app.on('before-quit', () => {
     destroyTray();
+    destroyOverlayWindow();
     dataAccess.close();
 });
 

@@ -668,9 +668,13 @@
         // Render
         // ==============================================
         function getSortedTodos(data) {
-            // Show only pending (not completed) todos, sorted by reminder time (nearest first)
+            // 显示：未完成的、且提醒时间未过期（或无提醒、或重复任务）的待办
+            const now = Date.now();
             return data
-                .filter(t => !t.completed)
+                .filter(t =>
+                    !t.completed &&
+                    (!t.reminderTime || t.repeat || new Date(t.reminderTime).getTime() > now)
+                )
                 .sort((a, b) => {
                     // Pinned first
                     if (a.pinned && !b.pinned) return -1;

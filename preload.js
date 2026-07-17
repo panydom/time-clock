@@ -48,6 +48,15 @@ contextBridge.exposeInMainWorld('electron', {
     openMainWindow: () => ipcRenderer.send('compact-open-main'),
     getCompactTodos: () => ipcRenderer.invoke('get-compact-todos'),
     toggleCompactOnTop: () => ipcRenderer.invoke('compact-toggle-ontop'),
+    // 浮层窗口（右下角提醒）
+    getOverlayState: () => ipcRenderer.invoke('get-overlay-state'),
+    onOverlayUpdate: (callback) => {
+        const handler = (_event, todo) => callback(todo);
+        ipcRenderer.on('overlay-update', handler);
+        return () => ipcRenderer.removeListener('overlay-update', handler);
+    },
+    closeOverlay: () => ipcRenderer.invoke('close-overlay'),
+    hideOverlayAndOpenMain: () => ipcRenderer.invoke('hide-overlay-and-open-main'),
     // 监听主进程发来的数据变更通知（实时双向同步）
     onTodosChanged: (callback) => {
         const handler = () => callback();
