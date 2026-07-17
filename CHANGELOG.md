@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.7](///compare/v0.0.6...v0.0.7) (2026-07-17)
+
+
+### Features
+
+* 添加右下角最近的提示 c52726e
+
 ### [0.0.6](///compare/v0.0.5...v0.0.6) (2026-07-16)
 
 
