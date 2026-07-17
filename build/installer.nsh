@@ -7,6 +7,9 @@
 !include WinMessages.nsh
 !include WordFunc.nsh
 
+; 设置安装器字体为微软雅黑，改善中文显示效果（必须在顶层，不能在 Function 内）
+SetFont "Microsoft YaHei" 9
+
 ; ── MessageBox 返回值常量（NSIS 不内置，需手动定义）──
 !ifndef IDYES
     !define IDYES 6

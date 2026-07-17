@@ -49,7 +49,7 @@
             "createDesktopShortcut": true,
             "createStartMenuShortcut": true,
             "shortcutName": "TimeClock",
-            "license": "LICENSE",
+            "license": "build/license.txt",
             "include": "build/installer.nsh"
         },
         "win": {
