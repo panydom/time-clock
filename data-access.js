@@ -90,6 +90,8 @@ class DataAccess {
         if (fs.existsSync(this.dbPath)) {
             const buffer = fs.readFileSync(this.dbPath);
             this.db = new this.SQL.Database(buffer);
+            // 执行增量迁移（为新版添加缺失的列）
+            this.migrate();
         } else {
             this.db = new this.SQL.Database();
             this.createTables();
@@ -110,7 +112,8 @@ class DataAccess {
                 reminded INTEGER DEFAULT 0,
                 createdAt TEXT,
                 sortOrder INTEGER DEFAULT 0,
-                pinned INTEGER DEFAULT 0
+                pinned INTEGER DEFAULT 0,
+                action TEXT
             );
         `);
         
@@ -164,9 +167,9 @@ class DataAccess {
         };
         const row = this.todoToRow(enriched);
         this.db.run(`
-            INSERT INTO todos (id, title, reminderTime, repeat, completed, reminded, createdAt, sortOrder, pinned)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `, [row.id, row.title, row.reminderTime, row.repeat, row.completed, row.reminded, row.createdAt, row.sortOrder, row.pinned]);
+            INSERT INTO todos (id, title, reminderTime, repeat, completed, reminded, createdAt, sortOrder, pinned, action)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [row.id, row.title, row.reminderTime, row.repeat, row.completed, row.reminded, row.createdAt, row.sortOrder, row.pinned, row.action]);
         
         this.save();
         return this.getTodoById(row.id);
@@ -207,6 +210,10 @@ class DataAccess {
             fields.push('pinned = ?');
             values.push(updates.pinned ? 1 : 0);
         }
+        if (updates.action !== undefined) {
+            fields.push('action = ?');
+            values.push(typeof updates.action === 'string' ? updates.action : JSON.stringify(updates.action));
+        }
         
         if (fields.length === 0) return this.getTodoById(id);
         
@@ -229,13 +236,13 @@ class DataAccess {
         this.db.run('DELETE FROM todos');
         
         const stmt = this.db.prepare(`
-            INSERT INTO todos (id, title, reminderTime, repeat, completed, reminded, createdAt, sortOrder, pinned)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO todos (id, title, reminderTime, repeat, completed, reminded, createdAt, sortOrder, pinned, action)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         
         for (const todo of newTodos) {
             const row = this.todoToRow(todo);
-            stmt.run([row.id, row.title, row.reminderTime, row.repeat, row.completed, row.reminded, row.createdAt, row.sortOrder, row.pinned]);
+            stmt.run([row.id, row.title, row.reminderTime, row.repeat, row.completed, row.reminded, row.createdAt, row.sortOrder, row.pinned, row.action]);
         }
         stmt.free();
         
@@ -267,7 +274,8 @@ class DataAccess {
             reminded: row.reminded === 1,
             createdAt: row.createdAt,
             sortOrder: row.sortOrder,
-            pinned: row.pinned === 1
+            pinned: row.pinned === 1,
+            action: row.action || null
         };
     }
 
@@ -287,7 +295,8 @@ class DataAccess {
                 ? todo.createdAt.toISOString()
                 : todo.createdAt,
             sortOrder: todo.sortOrder ?? 0,
-            pinned: todo.pinned ? 1 : 0
+            pinned: todo.pinned ? 1 : 0,
+            action: todo.action ? (typeof todo.action === 'string' ? todo.action : JSON.stringify(todo.action)) : null
         };
     }
 
@@ -298,6 +307,30 @@ class DataAccess {
             const buffer = fs.readFileSync(this.dbPath);
             this.db = new this.SQL.Database(buffer);
         }
+    }
+
+    // ========== 数据库迁移 ==========
+    // 在已有数据库上安全地添加新版所需的列，不影响已有数据
+    migrate() {
+        const columns = this.getTableColumns('todos');
+
+        // v0.0.9: 添加 action 列（定时执行动作）
+        if (!columns.includes('action')) {
+            this.db.run('ALTER TABLE todos ADD COLUMN action TEXT');
+            this.save();
+        }
+    }
+
+    // 获取指定表的列名列表
+    getTableColumns(tableName) {
+        const stmt = this.db.prepare(`PRAGMA table_info(${tableName})`);
+        const columns = [];
+        while (stmt.step()) {
+            const row = stmt.getAsObject();
+            columns.push(row.name);
+        }
+        stmt.free();
+        return columns;
     }
 
     // 关闭数据库连接

@@ -69,6 +69,17 @@ function TodoItemContent({ todo, onDelete, onToggle, onTogglePin, focusId, dragH
         });
     };
 
+    const getActionBadgeLabel = (action) => {
+        if (!action) return '';
+        try {
+            const a = typeof action === 'string' ? JSON.parse(action) : action;
+            const labels = { open: '打开', command: '命令', close: '关闭' };
+            return `${labels[a.type] || a.type}: ${a.target}`;
+        } catch {
+            return '已配置';
+        }
+    };
+
     const getRepeatLabel = (repeat) => {
         const labels = {
             minutely: '\u6bcf\u5206\u949f',
@@ -104,6 +115,11 @@ function TodoItemContent({ todo, onDelete, onToggle, onTogglePin, focusId, dragH
                         {todo.repeat && (
                             <span className="repeat-label">
                                 <RepeatIcon /> {getRepeatLabel(todo.repeat)}
+                            </span>
+                        )}
+                        {todo.action && (
+                            <span className="action-badge" title={`定时动作: ${getActionBadgeLabel(todo.action)}`}>
+                                <span className="action-badge-icon">⚡</span>
                             </span>
                         )}
                     </div>

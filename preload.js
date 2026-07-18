@@ -67,4 +67,8 @@ contextBridge.exposeInMainWorld('electron', {
     isDev: () => ipcRenderer.invoke('is-dev'),
     // 获取应用版本号
     getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+    // 定时动作：测试执行动作
+    testAction: (action) => ipcRenderer.invoke('test-action', action),
+    // 定时动作：打开文件选择对话框
+    selectActionFile: (filterName) => ipcRenderer.invoke('select-action-file', filterName),
 });

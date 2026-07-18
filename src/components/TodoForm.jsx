@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Input, DatePicker, Select, Button, Form, ConfigProvider } from '@arco-design/web-react';
 import '../styles/TodoForm.css';
 
 const Option = Select.Option;
+
+const ACTION_TYPES = [
+    { value: 'open', label: '打开文件/程序/URL', icon: '📂' },
+    { value: 'command', label: '运行命令', icon: '💻' },
+    { value: 'close', label: '关闭进程', icon: '🛑' },
+];
 
 export function TodoForm({ onSubmit }) {
     const [title, setTitle] = useState('');
@@ -10,6 +16,78 @@ export function TodoForm({ onSubmit }) {
     const [repeat, setRepeat] = useState('none');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+
+    // 定时动作状态
+    const [actionEnabled, setActionEnabled] = useState(false);
+    const [actionType, setActionType] = useState('open');
+    const [actionTarget, setActionTarget] = useState('');
+    const [actionTesting, setActionTesting] = useState(false);
+    const [actionMessage, setActionMessage] = useState(null);
+
+    // 自动清除动作提示消息
+    useEffect(() => {
+        if (!actionMessage) return;
+        const timer = setTimeout(() => setActionMessage(null), 3000);
+        return () => clearTimeout(timer);
+    }, [actionMessage]);
+
+    const showActionMsg = (type, text) => {
+        setActionMessage({ type, text });
+    };
+
+    const getActionPlaceholder = () => {
+        switch (actionType) {
+            case 'open': return '例如: notepad.exe 或 C:\\Program Files\\App\\app.exe 或 https://...';
+            case 'command': return '例如: shutdown /s /t 60';
+            case 'close': return '例如: notepad.exe';
+            default: return '';
+        }
+    };
+
+    const buildActionConfig = () => {
+        if (!actionEnabled || !actionTarget.trim()) return null;
+        return JSON.stringify({ type: actionType, target: actionTarget.trim() });
+    };
+
+    const handleSelectFile = async () => {
+        try {
+            if (!window.electron?.selectActionFile) {
+                showActionMsg('warning', '文件选择功能仅适用于桌面应用');
+                return;
+            }
+            const result = await window.electron.selectActionFile(actionType === 'open' ? 'exe' : 'all');
+            if (result && !result.canceled && result.filePath) {
+                setActionTarget(result.filePath);
+            }
+        } catch (err) {
+            console.error('选择文件失败:', err);
+        }
+    };
+
+    const handleTestAction = async () => {
+        if (!actionTarget.trim()) {
+            showActionMsg('warning', '请先输入动作目标');
+            return;
+        }
+        setActionTesting(true);
+        try {
+            if (!window.electron?.testAction) {
+                showActionMsg('warning', '测试功能仅适用于桌面应用');
+                return;
+            }
+            const action = buildActionConfig();
+            const result = await window.electron.testAction(action);
+            if (result && result.success) {
+                showActionMsg('success', '动作测试已触发，请查看效果');
+            } else {
+                showActionMsg('error', `测试失败: ${result?.error || '未知错误'}`);
+            }
+        } catch (err) {
+            showActionMsg('error', `测试出错: ${err.message}`);
+        } finally {
+            setActionTesting(false);
+        }
+    };
 
     const handleSubmit = async () => {
         // 清除之前的错误
@@ -32,17 +110,24 @@ export function TodoForm({ onSubmit }) {
             // 将 Dayjs 对象转为原生 Date，确保通过 IPC 时能正确序列化
             const date = reminderTime ? new Date(reminderTime) : null;
 
+            // 构建动作配置
+            const action = buildActionConfig();
+
             // 仅当创建成功后才清除表单数据（失败时保留，如重名提示后用户可修改）
             const success = await onSubmit({
                 title: title.trim(),
                 reminderTime: date,
                 repeat: repeat === 'none' ? null : repeat,
+                action,
             });
 
             if (success) {
                 setTitle('');
                 setReminderTime(null);
                 setRepeat('none');
+                setActionEnabled(false);
+                setActionType('open');
+                setActionTarget('');
             } else {
                 // 父组件会处理具体的错误信息
                 setError('添加失败，请检查输入信息');
@@ -105,6 +190,82 @@ export function TodoForm({ onSubmit }) {
                         <Option value="weekdays">工作日</Option>
                     </Select>
                 </Form.Item>
+
+                {/* 定时动作配置 */}
+                <div className="action-section">
+                    <div
+                        className={`action-toggle ${actionEnabled ? 'active' : ''}`}
+                        onClick={() => setActionEnabled(!actionEnabled)}
+                    >
+                        <span className="action-toggle-icon">{actionEnabled ? '⚡' : '⚙️'}</span>
+                        <span className="action-toggle-label">
+                            定时执行动作 {actionEnabled ? (actionTarget ? '(已配置)' : '(未配置)') : '(可选)'}
+                        </span>
+                        <span className={`action-toggle-arrow ${actionEnabled ? 'open' : ''}`}>▾</span>
+                    </div>
+
+                    {actionEnabled && (
+                        <div className="action-config">
+                            <div className="action-config-row">
+                                <Select
+                                    value={actionType}
+                                    onChange={setActionType}
+                                    style={{ width: '100%' }}
+                                >
+                                    {ACTION_TYPES.map(at => (
+                                        <Option key={at.value} value={at.value}>
+                                            {at.icon} {at.label}
+                                        </Option>
+                                    ))}
+                                </Select>
+                            </div>
+
+                            <div className="action-config-row action-target-row">
+                                <div className="action-target-input-wrap">
+                                    <Input
+                                        value={actionTarget}
+                                        onChange={setActionTarget}
+                                        placeholder={getActionPlaceholder()}
+                                    />
+                                </div>
+                                {actionType === 'open' && (
+                                    <button
+                                        type="button"
+                                        className="action-file-btn"
+                                        onClick={handleSelectFile}
+                                        title="浏览文件..."
+                                    >
+                                        📁
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    className="action-test-btn"
+                                    onClick={handleTestAction}
+                                    disabled={actionTesting || !actionTarget.trim()}
+                                    title="立即测试执行此动作"
+                                >
+                                    {actionTesting ? '⏳' : '▶️'}
+                                </button>
+                            </div>
+
+                            <div className="action-hint">
+                                {actionType === 'open' && '⏰ 提醒时会打开此文件、程序或网址'}
+                                {actionType === 'command' && '⏰ 提醒时会运行该命令（30秒超时）'}
+                                {actionType === 'close' && '⏰ 提醒时会强制关闭该进程'}
+                            </div>
+
+                            {actionMessage && (
+                                <div className={`action-message action-message-${actionMessage.type}`}>
+                                    <span className="action-message-icon">
+                                        {actionMessage.type === 'success' ? '✅' : actionMessage.type === 'warning' ? '⚠️' : '❌'}
+                                    </span>
+                                    <span className="action-message-text">{actionMessage.text}</span>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
 
                 {error && (
                     <div className="form-error-message">

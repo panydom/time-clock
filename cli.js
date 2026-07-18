@@ -71,6 +71,7 @@ program.command('add <title>')
     .option('-t, --time <time>', '提醒时间 (格式: YYYY-MM-DD HH:mm 或 "tomorrow 9:00" 或 YYYY-MM-DDTHH:mm)')
     .option('-r, --repeat <interval>', '重复周期 (minutely, hourly, daily, weekly, monthly, quarterly, yearly, weekdays)')
     .option('-p, --pin', '置顶待办')
+    .option('-a, --action <json>', '提醒时执行的动作。支持三种类型: open(打开文件/程序/URL), command(运行命令), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} (打开程序) / {"type":"open","target":"https://www.example.com"} (打开网址) / {"type":"command","target":"shutdown /s /t 60"} (运行命令) / {"type":"close","target":"notepad.exe"} (关闭进程)')
     .action(async (title, options) => {
         await initDB();
 
@@ -82,6 +83,16 @@ program.command('add <title>')
         const rawTime = options.time !== undefined ? options.time : extractTimeFromArgv();
         const reminderTime = parseTime(rawTime);
 
+        let action = null;
+        if (options.action) {
+            try {
+                action = JSON.parse(options.action);
+            } catch {
+                console.error(`错误: --action 参数必须是有效的 JSON 字符串`);
+                process.exit(1);
+            }
+        }
+
         const todo = {
             title: title,
             reminderTime: reminderTime,
@@ -89,7 +100,8 @@ program.command('add <title>')
             completed: false,
             reminded: false,
             sortOrder: 0,
-            pinned: options.pin || false
+            pinned: options.pin || false,
+            action: action ? JSON.stringify(action) : null
         };
 
         // 处理排序：将现有待办的sortOrder都+1
@@ -161,6 +173,7 @@ program.command('update <id>')
     .option('-r, --repeat <interval>', '新的重复周期 (minutely, hourly, daily, weekly, monthly, quarterly, yearly, weekdays)')
     .option('-p, --pin', '置顶待办')
     .option('-u, --unpin', '取消置顶')
+    .option('-a, --action <json>', '提醒时执行的动作。支持三种类型: open(打开文件/程序/URL), command(运行命令), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} (打开程序) / {"type":"open","target":"https://www.example.com"} (打开网址) / {"type":"command","target":"shutdown /s /t 60"} (运行命令) / {"type":"close","target":"notepad.exe"} (关闭进程)。使用 --no-action 清除动作配置')
     .action(async (id, options) => {
         await initDB();
         const todo = dataAccess.getTodoById(id);
@@ -175,6 +188,18 @@ program.command('update <id>')
         if (options.repeat) updates.repeat = options.repeat;
         if (options.pin) updates.pinned = true;
         if (options.unpin) updates.pinned = false;
+        // Commander: --no-action 将 action 设为 false，--action <json> 设为字符串
+        if (options.action === false) {
+            updates.action = null;
+        } else if (typeof options.action === 'string') {
+            try {
+                const parsed = JSON.parse(options.action);
+                updates.action = JSON.stringify(parsed);
+            } catch {
+                console.error(`错误: --action 参数必须是有效的 JSON 字符串`);
+                process.exit(1);
+            }
+        }
 
         const updated = await dataAccess.updateTodo(id, updates);
         console.log(`✓ 已更新: "${updated.title}"`);
@@ -199,11 +224,19 @@ program.command('show <id>')
         console.log(`置顶:        ${todo.pinned ? '是' : '否'}`);
         if (todo.reminderTime) {
             console.log(`提醒时间:    ${new Date(todo.reminderTime).toLocaleString('zh-CN')}`);
+        }        if (todo.repeat) {
+            console.log(`  重复周期:    ${todo.repeat}`);
         }
-        if (todo.repeat) {
-            console.log(`重复周期:    ${todo.repeat}`);
+        if (todo.action) {
+            try {
+                const a = typeof todo.action === 'string' ? JSON.parse(todo.action) : todo.action;
+                const labels = { open: '打开', command: '命令', close: '关闭' };
+                console.log(`  定时动作:    ${labels[a.type] || a.type} → ${a.target}`);
+            } catch {
+                console.log(`  定时动作:    已配置（解析失败）`);
+            }
         }
-        console.log(`创建时间:    ${new Date(todo.createdAt).toLocaleString('zh-CN')}`);
+        console.log(`  创建时间:    ${new Date(todo.createdAt).toLocaleString('zh-CN')}`);
         console.log('─'.repeat(60));
     });
 

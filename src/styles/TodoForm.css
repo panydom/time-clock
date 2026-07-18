@@ -160,6 +160,163 @@
   cursor: not-allowed;
 }
 
+/* ==============================================
+   定时动作配置
+   ============================================== */
+
+.action-section {
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-border-light);
+  padding-top: 0.75rem;
+}
+
+.action-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s ease;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+
+.action-toggle:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.action-toggle.active {
+  color: var(--color-accent);
+}
+
+.action-toggle-icon {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.action-toggle-label {
+  flex: 1;
+  font-weight: 500;
+}
+
+.action-toggle-arrow {
+  font-size: 0.7rem;
+  transition: transform 0.2s ease;
+  color: var(--color-text-muted);
+}
+
+.action-toggle-arrow.open {
+  transform: rotate(180deg);
+}
+
+/* 动作配置面板 */
+.action-config {
+  padding: 0.75rem 0 0.25rem 0;
+  animation: fadeSlideIn 0.3s var(--ease-smooth);
+}
+
+.action-config-row {
+  margin-bottom: 0.6rem;
+}
+
+.action-target-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.action-target-input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-target-row .arco-input {
+  font-size: 0.82rem !important;
+  font-family: 'JetBrains Mono', 'Consolas', monospace !important;
+}
+
+.action-file-btn,
+.action-test-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  transition: all 0.2s ease;
+  padding: 0;
+  line-height: 1;
+}
+
+.action-file-btn:hover,
+.action-test-btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  border-color: var(--color-accent);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.action-test-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.action-hint {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  padding: 0.25rem 0.3rem;
+  line-height: 1.4;
+}
+
+/* 动作提示消息 */
+.action-message {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  animation: fadeSlideIn 0.25s var(--ease-smooth);
+  line-height: 1.4;
+}
+
+.action-message-success {
+  background: var(--color-success-subtle, #e8f5e9);
+  border: 1px solid var(--color-success-border, #a5d6a7);
+  color: var(--color-success, #2e7d32);
+}
+
+.action-message-warning {
+  background: var(--color-warning-subtle, #fff8e1);
+  border: 1px solid var(--color-warning-border, #ffe082);
+  color: var(--color-warning, #f57f17);
+}
+
+.action-message-error {
+  background: var(--color-danger-subtle);
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.action-message-icon {
+  flex-shrink: 0;
+  font-size: 0.9rem;
+}
+
+.action-message-text {
+  flex: 1;
+  word-break: break-word;
+}
+
 /* 动画 */
 @keyframes fadeSlideIn {
   from {

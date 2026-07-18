@@ -5,9 +5,23 @@ const https = require('https');
 const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./logger');
 const dataAccess = require('./data-access');
 const { getRegistryDataDir, setRegistryDataDir } = require('./registry');
+const { exec } = require('child_process');
 
 // 使用 Electron 原生的 app.isPackaged 判断环境，比 electron-is-dev 更可靠
 const isDev = !app.isPackaged;
+
+// ========== 开发/正式环境隔离（防止与已安装的正式版冲突） ==========
+// 问题：正式版安装运行后，npm run dev 的开发版会:
+//   1. 因为单实例锁冲突（相同 AppUserModelId）自动退出并弹回正式版
+//   2. 因为缓存目录竞争（相同 userData）无法访问缓存文件
+// 解决方案：开发版使用独立的身份标识和数据目录，实现完全隔离
+if (isDev) {
+    app.setAppUserModelId('com.timeclock.dev');
+    // 在默认 userData 路径后加 -dev 后缀，让 Electron 内部缓存完全独立
+    const devUserData = app.getPath('userData') + '-dev';
+    app.setPath('userData', devUserData);
+    app.setPath('cache', path.join(devUserData, 'Cache'));
+}
 
 let mainWindow;
 let compactWindow = null;
@@ -520,7 +534,98 @@ function clearReminderTimer(todoId) {
     }
 }
 
-// 执行提醒并处理后续（通知 + 重复任务的下一次计算）
+// ========== 定时动作执行系统 ==========
+
+/**
+ * 执行待办事项配置的定时动作
+ * 支持三种类型：open（打开文件/程序/URL）、command（运行命令）、close（关闭进程）
+ */
+async function executeTodoAction(todo) {
+    let action;
+    try {
+        action = typeof todo.action === 'string' ? JSON.parse(todo.action) : todo.action;
+    } catch {
+        logger.error('解析动作配置失败', { todoId: todo.id, title: todo.title, action: todo.action });
+        return;
+    }
+
+    if (!action || !action.type || !action.target) {
+        logger.warn('动作配置不完整，跳过执行', { todoId: todo.id, action });
+        return;
+    }
+
+    const actionLabel = { open: '打开', command: '命令', close: '关闭' }[action.type] || action.type;
+    logger.info('执行定时动作', {
+        todoId: todo.id,
+        title: todo.title,
+        type: action.type,
+        target: action.target
+    });
+
+    switch (action.type) {
+        case 'open': {
+            const target = action.target.trim();
+            try {
+                if (/^https?:\/\//i.test(target)) {
+                    // URL → 用默认浏览器打开
+                    await shell.openExternal(target);
+                    logger.info('已打开 URL', { target });
+                } else {
+                    // 本地文件/程序 → 用 shell.openPath 打开
+                    const error = await shell.openPath(target);
+                    if (error) {
+                        // shell.openPath 失败，回退到 exec
+                        logger.warn('shell.openPath 失败，尝试 exec 回退', { target, error });
+                        exec(`"${target}"`, (err, stdout, stderr) => {
+                            if (err) {
+                                logger.error('exec 打开程序失败', { target, error: err.message });
+                            } else {
+                                logger.info('exec 打开程序成功', { target });
+                            }
+                        });
+                    } else {
+                        logger.info('已打开文件/程序', { target });
+                    }
+                }
+            } catch (err) {
+                logger.error('执行打开动作失败', { target, error: err.message });
+            }
+            break;
+        }
+
+        case 'command': {
+            const cmd = action.target.trim();
+            exec(cmd, { timeout: 30000 }, (error, stdout, stderr) => {
+                if (error) {
+                    logger.error('执行命令失败', { cmd, error: error.message });
+                } else {
+                    logger.info('命令执行成功', { cmd, stdout: stdout?.slice(0, 200) });
+                }
+                if (stderr) {
+                    logger.warn('命令执行有 stderr 输出', { cmd, stderr: stderr?.slice(0, 200) });
+                }
+            });
+            break;
+        }
+
+        case 'close': {
+            const procName = action.target.trim();
+            exec(`taskkill /f /im "${procName}"`, (error, stdout) => {
+                if (error) {
+                    logger.warn('关闭进程失败（可能未运行）', { procName, error: error.message });
+                } else {
+                    logger.info('已关闭进程', { procName });
+                }
+            });
+            break;
+        }
+
+        default:
+            logger.warn('未知的动作类型', { type: action.type });
+    }
+}
+
+// 执行提醒并处理后续（通知 + 定时动作 + 重复任务的下一次计算）
 async function executeReminder(todo) {
     // 防止同一待办被并发执行（checkReminders 轮询与精确延时器可能同时触发）
     if (processingReminders.has(todo.id)) return;
@@ -530,13 +635,19 @@ async function executeReminder(todo) {
         logger.info('执行提醒', {
             todoId: todo.id,
             title: todo.title,
-            reminderTime: todo.reminderTime
+            reminderTime: todo.reminderTime,
+            hasAction: !!todo.action
         });
 
         // 先清除延时器引用，避免重复触发
         clearReminderTimer(todo.id);
 
         showNotification(todo.title, todo.id);
+
+        // ── 执行用户配置的定时动作 ──
+        if (todo.action) {
+            await executeTodoAction(todo);
+        }
 
         // 更新数据库
         const updates = { reminded: true };
@@ -1063,6 +1174,51 @@ ipcMain.on('compact-open-main', () => {
     if (mainWindow) {
         mainWindow.show();
         mainWindow.focus();
+    }
+});
+
+// ========== 定时动作 IPC ==========
+
+/**
+ * 测试执行一个动作（用于前端测试按钮）
+ * 接收动作配置 JSON，立即执行并返回结果
+ */
+ipcMain.handle('test-action', async (event, actionJson) => {
+    try {
+        const action = typeof actionJson === 'string' ? JSON.parse(actionJson) : actionJson;
+        if (!action || !action.type || !action.target) {
+            return { success: false, error: '动作配置不完整' };
+        }
+        // 模拟一个虚拟的 todo 来执行动作
+        const mockTodo = { id: 'test', title: '测试动作', action: actionJson };
+        await executeTodoAction(mockTodo);
+        return { success: true };
+    } catch (error) {
+        logger.error('测试动作失败', { error: error.message });
+        return { success: false, error: error.message };
+    }
+});
+
+/**
+ * 打开系统文件选择对话框，选择一个可执行文件或任意文件
+ */
+ipcMain.handle('select-action-file', async (event, filterName) => {
+    try {
+        const { dialog } = require('electron');
+        const result = await dialog.showOpenDialog(mainWindow, {
+            title: '选择要打开的文件',
+            properties: ['openFile'],
+            filters: filterName === 'exe'
+                ? [{ name: '可执行文件', extensions: ['exe', 'bat', 'cmd', 'com'] }]
+                : [{ name: '所有文件', extensions: ['*'] }]
+        });
+        if (result.canceled || result.filePaths.length === 0) {
+            return { canceled: true };
+        }
+        return { canceled: false, filePath: result.filePaths[0] };
+    } catch (error) {
+        logger.error('文件选择对话框失败', { error: error.message });
+        return { canceled: true, error: error.message };
     }
 });
 
