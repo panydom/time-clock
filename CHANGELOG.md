@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.8](///compare/v0.0.7...v0.0.8) (2026-07-18)
+
+
+### Features
+
+* 安装位置的逻辑调整 3c00547
+* 软件单例 b724ef4
+* 添加运行时检测 834ef70
+* 协议内容和安装界面字体调整 b0daa9b
+
+
+### Bug Fixes
+
+* 修复数据目录在二次安装的时候显示不正确的问题 cee5b17
+
 ### [0.0.7](///compare/v0.0.6...v0.0.7) (2026-07-17)
 
 
