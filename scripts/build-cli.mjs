@@ -111,12 +111,21 @@ try {
     copyFileSync(nodeExe, exeOut);
     console.log(`[INFO] 已复制 Node.js 可执行文件: ${nodeExe}`);
 
-    // 4d. 移除 exe 签名（Windows 必须，否则 postject 无法注入）
-    execSync(`npx postject "${exeOut}" --help`, { stdio: 'pipe' }).toString();
+    // 4d. 验证 postject 可用，然后注入 SEA blob
+    // postject 用于将 SEA blob 注入到复制的 node.exe 中
+    try {
+        execSync(`npx --yes postject --help`, { stdio: 'pipe' });
+    } catch {
+        console.error('[ERROR] postject 不可用，请运行: npm install');
+        process.exit(1);
+    }
+    // 尝试移除 node.exe 的数字签名，方便 postject 注入
+    // （非必须：postject --sentinel-fuse 可处理已签名的 exe）
     try {
         execSync(`signtool remove /s "${exeOut}"`, { stdio: 'pipe' });
     } catch {
-        // signtool 不可用时尝试用 postject 的 --sentinel-fuse 方式
+        // signtool 在大多数开发机上不可用（需要 Windows SDK）
+        // postject 的 --sentinel-fuse 已兼容签名 exe，不影响后续注入
     }
 
     // 4e. 注入 SEA blob 到 exe

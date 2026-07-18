@@ -37,10 +37,10 @@
         "directories": {
             "output": "dist"
         },
-        "extraResources": [
+        "extraFiles": [
             {
                 "from": "cli-dist/time-clock-cli.exe",
-                "to": "cli/time-clock-cli.exe"
+                "to": "time-clock-cli.exe"
             }
         ],
         "nsis": {

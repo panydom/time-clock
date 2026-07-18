@@ -225,13 +225,11 @@ Page custom AddToPathPage AddToPathPageLeave
     ; 进程检测已在 customInit (.onInit) 中完成，此处直接进入安装流程
     DetailPrint "部署 CLI 命令行工具..."
 
-    ; 从 resources 复制 CLI exe 到安装根目录
+    ; 清理旧版本残留文件（v0.0.8 之前 CLI exe 放在 resources/cli/ 中）
     IfFileExists "$INSTDIR\\resources\\cli\\time-clock-cli.exe" 0 +2
-        CopyFiles /SILENT "$INSTDIR\\resources\\cli\\time-clock-cli.exe" "$INSTDIR\\"
-
-    ; 复制 sql.js WASM 文件（兜底，正常情况下 CLI exe 已内置）
+        Delete "$INSTDIR\\resources\\cli\\time-clock-cli.exe"
     IfFileExists "$INSTDIR\\resources\\cli\\sql-wasm.wasm" 0 +2
-        CopyFiles /SILENT "$INSTDIR\\resources\\cli\\sql-wasm.wasm" "$INSTDIR\\"
+        Delete "$INSTDIR\\resources\\cli\\sql-wasm.wasm"
 
     ; 删除旧的 bat 脚本（如果存在）
     IfFileExists "$INSTDIR\\time-clock.bat" 0 +2
