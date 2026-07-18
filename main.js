@@ -1447,104 +1447,86 @@ ipcMain.handle('get-app-version', () => {
  */
 function scanInstalledSoftware() {
     return new Promise((resolve, reject) => {
+        // 创建临时PowerShell脚本文件避免null字节问题
+        const tempScriptPath = path.join(app.getPath('temp'), 'scan-software-temp.ps1');
+        
+           // 核心功能版PowerShell脚本 - 聚焦Uninstall注册表
         const psScript = `
-$ErrorActionPreference = 'Stop';
-$results = @();
+$ErrorActionPreference='Stop'
 
-# 1. App Paths — 获取可直接启动的程序
-$appPathsPath = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths';
-if (Test-Path $appPathsPath) {
-    Get-ChildItem $appPathsPath | ForEach-Object {
-        $exeName = $_.PSChildName;
-        $exePath = $_.GetValue('');
-        if ($exePath -and (Test-Path $exePath)) {
-            $name = [System.IO.Path]::GetFileNameWithoutExtension($exeName);
-            # 忽略系统 exe
-            if ($name -notmatch '^(conhost|cmd|dllhost|rundll32|sihost|smss|csrss|wininit|services|lsass|svchost|fontdrv|spoolsv|taskhost|runtimebroker|startmenuexperiencehost|searchapp|shellexperiencehost|systemsettings|windowsinternal|securityhealth)$') {
-                $results += [PSCustomObject]@{ Name = $name; Path = $exePath; Source = 'AppPaths' }
-            }
-        }
-    }
-}
+function Fix-ChineseEncoding($text){
+if(-not $text){return'Unknown'}
+if($text -match '\\p{IsCJKUnifiedIdeographs}'){return $text}
+try{
+$bytes=[System.Text.Encoding]::UTF8.GetBytes($text)
+$fixed=[System.Text.Encoding]::GetEncoding(936).GetString($bytes)
+if($fixed.Length-gt 0 -and $fixed.Length -lt $text.Length*2){return $fixed}
+}catch{$null=$null}
+return $text}
 
-# 2. HKLM Uninstall — 获取系统级已安装程序
-$uninstallPaths = @(
-    'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-    'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+$results=@()
+
+$paths=@(
+'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
 )
-foreach ($up in $uninstallPaths) {
-    if (Test-Path $up) {
-        Get-ChildItem $up -ErrorAction SilentlyContinue | ForEach-Object {
-            $displayName = $_.GetValue('DisplayName');
-            if ($displayName) {
-                $installPath = $_.GetValue('InstallLocation');
-                $displayIcon = $_.GetValue('DisplayIcon');
-                $exePath = $null;
-                if ($installPath -and (Test-Path $installPath)) {
-                    # 尝试找主 exe
-                    $mainExe = Get-ChildItem "$installPath\\*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1;
-                    if ($mainExe) { $exePath = $mainExe.FullName }
-                }
-                if (-not $exePath -and $displayIcon) {
-                    $iconPath = $displayIcon -replace ',.*$', '';
-                    if ($iconPath -and (Test-Path $iconPath)) { $exePath = $iconPath }
-                }
-                if ($displayName -and $exePath) {
-                    $results += [PSCustomObject]@{ Name = $displayName; Path = $exePath; Source = 'Uninstall' }
-                }
-            }
-        }
-    }
+
+foreach($up in $paths){
+if(Test-Path $up){
+Get-ChildItem $up -ErrorAction SilentlyContinue|ForEach-Object{
+$name=$_.GetValue('DisplayName')
+$icon=$_.GetValue('DisplayIcon')
+if($name -and $icon){
+$fixedName=Fix-ChineseEncoding $name
+$exe=($icon -split',')[0]
+if($exe -and (Test-Path $exe -ErrorAction SilentlyContinue)){
+$results+=@{Name=$fixedName;Path=$exe;Source='Uninstall'}
+}
+}
+}
+}
 }
 
-# 3. HKCU Uninstall — 获取用户级已安装程序
-$userUninstall = 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
-if (Test-Path $userUninstall) {
-    Get-ChildItem $userUninstall -ErrorAction SilentlyContinue | ForEach-Object {
-        $displayName = $_.GetValue('DisplayName');
-        if ($displayName) {
-            $installPath = $_.GetValue('InstallLocation');
-            $displayIcon = $_.GetValue('DisplayIcon');
-            $exePath = $null;
-            if ($installPath -and (Test-Path $installPath)) {
-                $mainExe = Get-ChildItem "$installPath\\*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1;
-                if ($mainExe) { $exePath = $mainExe.FullName }
-            }
-            if (-not $exePath -and $displayIcon) {
-                $iconPath = $displayIcon -replace ',.*$', '';
-                if ($iconPath -and (Test-Path $iconPath)) { $exePath = $iconPath }
-            }
-            if ($displayName -and $exePath) {
-                $results += [PSCustomObject]@{ Name = $displayName; Path = $exePath; Source = 'UserInstall' }
-            }
-        }
-    }
+$seen=@{}
+$uniqueResults=$results|Where-Object{
+if($seen[$_.Path]-eq $null){
+$seen[$_.Path]=$true
+return $true
+}
+return $false
 }
 
-# 去重（按 Path 去重，保留第一个出现的）
-$seen = @{};
-$results | Where-Object { $seen[$_.Path] -eq $null; $seen[$_.Path] = $true } | Sort-Object Name | ConvertTo-Json
-`;
-
+$json=$uniqueResults|Sort-Object Name|ConvertTo-Json -Compress
+[Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($json))`;
+        
+        // 写入临时文件
+        fs.writeFileSync(tempScriptPath, psScript, 'utf8');
+        
         const ps = execFile(
             'powershell.exe',
-            ['-NoProfile', '-NonInteractive', '-Command', psScript],
+            ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tempScriptPath],
             {
                 timeout: 15000,
                 maxBuffer: 5 * 1024 * 1024,
                 windowsHide: true,
+                encoding: 'buffer'
             },
             (error, stdout, stderr) => {
+                // 清理临时文件
+                try { fs.unlinkSync(tempScriptPath); } catch (e) {}
+                
                 if (error) {
-                    logger.error('获取已安装软件失败', { error: error.message, stderr });
+                    logger.error('获取已安装软件失败', { error: error.message, stderr: stderr?.toString() });
                     return reject(error);
                 }
                 try {
-                    const trimmed = stdout.trim();
-                    const data = trimmed ? JSON.parse(trimmed) : [];
+                    const stdoutStr = stdout.toString('latin1').trim();
+                    const jsonStr = Buffer.from(stdoutStr, 'base64').toString('utf-8');
+                    const data = JSON.parse(jsonStr);
                     resolve(Array.isArray(data) ? data : [data]);
                 } catch (parseErr) {
-                    logger.error('解析已安装软件列表失败', { error: parseErr.message, stdout: stdout.slice(0, 500) });
+                    logger.error('解析已安装软件列表失败', { error: parseErr.message, stdout: stdout.toString('latin1').slice(0, 500) });
                     reject(parseErr);
                 }
             }
@@ -1561,5 +1543,25 @@ ipcMain.handle('get-installed-software', async () => {
     } catch (error) {
         logger.error('获取已安装软件失败', { error: error.message });
         return { success: false, error: error.message, list: [] };
+    }
+});
+
+// 切换开发者工具
+ipcMain.handle('toggle-dev-tools', async () => {
+    try {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            if (mainWindow.webContents.isDevToolsOpened()) {
+                mainWindow.webContents.closeDevTools();
+                logger.info('开发者工具已关闭');
+            } else {
+                mainWindow.webContents.openDevTools();
+                logger.info('开发者工具已打开');
+            }
+            return { success: true };
+        }
+        return { success: false, error: '主窗口不存在' };
+    } catch (error) {
+        logger.error('切换开发者工具失败', { error: error.message });
+        return { success: false, error: error.message };
     }
 });

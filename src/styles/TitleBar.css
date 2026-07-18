@@ -12,7 +12,7 @@
     -webkit-app-region: drag;
     user-select: none;
     position: relative;
-    z-index: 1000;
+    z-index: 99999;
 }
 
 /* 标题栏左侧 — 图标 + 文字 */
