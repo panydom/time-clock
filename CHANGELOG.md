@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.9](///compare/v0.0.8...v0.0.9) (2026-07-18)
+
+
+### Features
+
+* 支持执行动作 e52cfcb
+
+
+### Bug Fixes
+
+* 修复安装时cli缺失的问题 6adcefb
+
 ### [0.0.8](///compare/v0.0.7...v0.0.8) (2026-07-18)
 
 
