@@ -10,6 +10,25 @@
 ; 设置安装器字体为微软雅黑，改善中文显示效果（必须在顶层，不能在 Function 内）
 SetFont "Microsoft YaHei" 9
 
+; 安装目录页面顶部说明文字（必须在 MUI_PAGE_DIRECTORY 之前定义）
+!ifndef MUI_DIRECTORYPAGE_TEXT_TOP
+    !define MUI_DIRECTORYPAGE_TEXT_TOP "安装程序将在您选择的目录下自动创建 TimeClock 子文件夹。$\r$\n例如：选择 D:\Software，实际安装位置为 D:\Software\TimeClock"
+!endif
+
+; 用户输入或选择目录后，自动在路径末尾追加 \TimeClock
+Function .onVerifyInstDir
+    StrLen $0 $INSTDIR
+    IntCmp $0 10 check_suffix 0 check_suffix
+    Goto append_dir
+    check_suffix:
+    IntOp $0 $0 - 10
+    StrCpy $1 $INSTDIR 10 $0
+    StrCmp $1 "\TimeClock" done_dir 0
+    append_dir:
+    StrCpy $INSTDIR "$INSTDIR\TimeClock"
+    done_dir:
+FunctionEnd
+
 ; ── MessageBox 返回值常量（NSIS 不内置，需手动定义）──
 !ifndef IDYES
     !define IDYES 6
