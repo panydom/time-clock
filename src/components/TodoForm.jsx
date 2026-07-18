@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Input, DatePicker, Select, Button, Form, ConfigProvider } from '@arco-design/web-react';
 import '../styles/TodoForm.css';
+import { SoftwarePicker } from './SoftwarePicker';
 
 const Option = Select.Option;
 
@@ -23,6 +24,9 @@ export function TodoForm({ onSubmit }) {
     const [actionTarget, setActionTarget] = useState('');
     const [actionTesting, setActionTesting] = useState(false);
     const [actionMessage, setActionMessage] = useState(null);
+
+    // 已安装软件列表弹窗状态
+    const [softwarePickerVisible, setSoftwarePickerVisible] = useState(false);
 
     // 自动清除动作提示消息
     useEffect(() => {
@@ -62,6 +66,10 @@ export function TodoForm({ onSubmit }) {
         } catch (err) {
             console.error('选择文件失败:', err);
         }
+    };
+
+    const handleSoftwareSelect = (filePath) => {
+        setActionTarget(filePath);
     };
 
     const handleTestAction = async () => {
@@ -238,6 +246,16 @@ export function TodoForm({ onSubmit }) {
                                         📁
                                     </button>
                                 )}
+                                {actionType === 'open' && (
+                                    <button
+                                        type="button"
+                                        className="action-apps-btn"
+                                        onClick={() => setSoftwarePickerVisible(true)}
+                                        title="从已安装的软件中选择..."
+                                    >
+                                        📋
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     className="action-test-btn"
@@ -284,6 +302,12 @@ export function TodoForm({ onSubmit }) {
                     {loading ? '添加中...' : '添加待办事项'}
                 </Button>
             </Form>
+
+            <SoftwarePicker
+                visible={softwarePickerVisible}
+                onClose={() => setSoftwarePickerVisible(false)}
+                onSelect={handleSoftwareSelect}
+            />
         </ConfigProvider>
     );
 }

@@ -5,7 +5,7 @@ const https = require('https');
 const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./logger');
 const dataAccess = require('./data-access');
 const { getRegistryDataDir, setRegistryDataDir } = require('./registry');
-const { exec } = require('child_process');
+const { exec, execFile } = require('child_process');
 
 // 使用 Electron 原生的 app.isPackaged 判断环境，比 electron-is-dev 更可靠
 const isDev = !app.isPackaged;
@@ -1434,4 +1434,132 @@ ipcMain.handle('is-dev', () => {
 // 获取应用版本号
 ipcMain.handle('get-app-version', () => {
     return require('./package.json').version;
+});
+
+// ========== 获取已安装软件列表 ==========
+
+/**
+ * 通过 PowerShell 扫描 Windows 注册表获取已安装软件列表
+ * 数据源：
+ *   1. App Paths (可直接运行的 exe)
+ *   2. HKLM Uninstall (系统级安装)
+ *   3. HKCU Uninstall (用户级安装)
+ */
+function scanInstalledSoftware() {
+    return new Promise((resolve, reject) => {
+        const psScript = `
+$ErrorActionPreference = 'Stop';
+$results = @();
+
+# 1. App Paths — 获取可直接启动的程序
+$appPathsPath = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths';
+if (Test-Path $appPathsPath) {
+    Get-ChildItem $appPathsPath | ForEach-Object {
+        $exeName = $_.PSChildName;
+        $exePath = $_.GetValue('');
+        if ($exePath -and (Test-Path $exePath)) {
+            $name = [System.IO.Path]::GetFileNameWithoutExtension($exeName);
+            # 忽略系统 exe
+            if ($name -notmatch '^(conhost|cmd|dllhost|rundll32|sihost|smss|csrss|wininit|services|lsass|svchost|fontdrv|spoolsv|taskhost|runtimebroker|startmenuexperiencehost|searchapp|shellexperiencehost|systemsettings|windowsinternal|securityhealth)$') {
+                $results += [PSCustomObject]@{ Name = $name; Path = $exePath; Source = 'AppPaths' }
+            }
+        }
+    }
+}
+
+# 2. HKLM Uninstall — 获取系统级已安装程序
+$uninstallPaths = @(
+    'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+)
+foreach ($up in $uninstallPaths) {
+    if (Test-Path $up) {
+        Get-ChildItem $up -ErrorAction SilentlyContinue | ForEach-Object {
+            $displayName = $_.GetValue('DisplayName');
+            if ($displayName) {
+                $installPath = $_.GetValue('InstallLocation');
+                $displayIcon = $_.GetValue('DisplayIcon');
+                $exePath = $null;
+                if ($installPath -and (Test-Path $installPath)) {
+                    # 尝试找主 exe
+                    $mainExe = Get-ChildItem "$installPath\\*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1;
+                    if ($mainExe) { $exePath = $mainExe.FullName }
+                }
+                if (-not $exePath -and $displayIcon) {
+                    $iconPath = $displayIcon -replace ',.*$', '';
+                    if ($iconPath -and (Test-Path $iconPath)) { $exePath = $iconPath }
+                }
+                if ($displayName -and $exePath) {
+                    $results += [PSCustomObject]@{ Name = $displayName; Path = $exePath; Source = 'Uninstall' }
+                }
+            }
+        }
+    }
+}
+
+# 3. HKCU Uninstall — 获取用户级已安装程序
+$userUninstall = 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+if (Test-Path $userUninstall) {
+    Get-ChildItem $userUninstall -ErrorAction SilentlyContinue | ForEach-Object {
+        $displayName = $_.GetValue('DisplayName');
+        if ($displayName) {
+            $installPath = $_.GetValue('InstallLocation');
+            $displayIcon = $_.GetValue('DisplayIcon');
+            $exePath = $null;
+            if ($installPath -and (Test-Path $installPath)) {
+                $mainExe = Get-ChildItem "$installPath\\*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1;
+                if ($mainExe) { $exePath = $mainExe.FullName }
+            }
+            if (-not $exePath -and $displayIcon) {
+                $iconPath = $displayIcon -replace ',.*$', '';
+                if ($iconPath -and (Test-Path $iconPath)) { $exePath = $iconPath }
+            }
+            if ($displayName -and $exePath) {
+                $results += [PSCustomObject]@{ Name = $displayName; Path = $exePath; Source = 'UserInstall' }
+            }
+        }
+    }
+}
+
+# 去重（按 Path 去重，保留第一个出现的）
+$seen = @{};
+$results | Where-Object { $seen[$_.Path] -eq $null; $seen[$_.Path] = $true } | Sort-Object Name | ConvertTo-Json
+`;
+
+        const ps = execFile(
+            'powershell.exe',
+            ['-NoProfile', '-NonInteractive', '-Command', psScript],
+            {
+                timeout: 15000,
+                maxBuffer: 5 * 1024 * 1024,
+                windowsHide: true,
+            },
+            (error, stdout, stderr) => {
+                if (error) {
+                    logger.error('获取已安装软件失败', { error: error.message, stderr });
+                    return reject(error);
+                }
+                try {
+                    const trimmed = stdout.trim();
+                    const data = trimmed ? JSON.parse(trimmed) : [];
+                    resolve(Array.isArray(data) ? data : [data]);
+                } catch (parseErr) {
+                    logger.error('解析已安装软件列表失败', { error: parseErr.message, stdout: stdout.slice(0, 500) });
+                    reject(parseErr);
+                }
+            }
+        );
+    });
+}
+
+ipcMain.handle('get-installed-software', async () => {
+    ipcLogger.incoming('get-installed-software', null);
+    try {
+        const list = await scanInstalledSoftware();
+        logger.info('成功获取已安装软件列表', { count: list.length });
+        return { success: true, list };
+    } catch (error) {
+        logger.error('获取已安装软件失败', { error: error.message });
+        return { success: false, error: error.message, list: [] };
+    }
 });

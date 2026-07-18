@@ -239,6 +239,7 @@
 }
 
 .action-file-btn,
+.action-apps-btn,
 .action-test-btn {
   flex-shrink: 0;
   width: 34px;
