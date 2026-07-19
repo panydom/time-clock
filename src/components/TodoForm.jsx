@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Input, DatePicker, Select, Button, Form, ConfigProvider } from '@arco-design/web-react';
 import '../styles/TodoForm.css';
 import { SoftwarePicker } from './SoftwarePicker';
+import ResizeObserverErrorBoundary from './ResizeObserverErrorBoundary';
 
 const Option = Select.Option;
 
@@ -198,21 +199,40 @@ export function TodoForm({ onSubmit, resetTrigger }) {
                 </Form.Item>
 
                 <Form.Item label="重复">
-                    <Select
-                        value={repeat}
-                        onChange={setRepeat}
-                        style={{ width: '100%' }}
-                    >
-                        <Option value="none">不重复</Option>
-                        <Option value="minutely">每分钟</Option>
-                        <Option value="hourly">每小时</Option>
-                        <Option value="daily">每天</Option>
-                        <Option value="weekly">每周</Option>
-                        <Option value="monthly">每月</Option>
-                        <Option value="quarterly">每个季度</Option>
-                        <Option value="yearly">每年</Option>
-                        <Option value="weekdays">工作日</Option>
-                    </Select>
+                    <ResizeObserverErrorBoundary fallback={
+                        <Select
+                            value={repeat}
+                            onChange={setRepeat}
+                            style={{ width: '100%' }}
+                            placeholder="选择重复周期"
+                            disabled
+                        >
+                            <Option value="none">不重复</Option>
+                        </Select>
+                    }>
+                        <Select
+                            value={repeat}
+                            onChange={setRepeat}
+                            style={{ width: '100%' }}
+                            getPopupContainer={() => document.body}
+                            autoClearSearchValue={false}
+                            triggerProps={{
+                                getPopupContainer: () => document.body,
+                                destroyPopupOnHide: true,
+                                autoFitPosition: false
+                            }}
+                        >
+                            <Option value="none">不重复</Option>
+                            <Option value="minutely">每分钟</Option>
+                            <Option value="hourly">每小时</Option>
+                            <Option value="daily">每天</Option>
+                            <Option value="weekly">每周</Option>
+                            <Option value="monthly">每月</Option>
+                            <Option value="quarterly">每个季度</Option>
+                            <Option value="yearly">每年</Option>
+                            <Option value="weekdays">工作日</Option>
+                        </Select>
+                    </ResizeObserverErrorBoundary>
                 </Form.Item>
 
                 {/* 定时动作配置 */}
