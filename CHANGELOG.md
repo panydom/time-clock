@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.10](///compare/v0.0.9...v0.0.10) (2026-07-19)
+
+
+### Features
+
+* 待办事项弹窗 186b347
+* 更新readme 29ca4e3
+* 开发版标签支持切换控制台 cb36e5a
+* 软件安装列表优化 d84f46b
+* 支持选择已有软件 d902249
+* unicode码 39ffb72
+
+
+### Bug Fixes
+
+* resizeobserve 98cec24
+* resizeobserve的错误 1b973a5
+
 ### [0.0.9](///compare/v0.0.8...v0.0.9) (2026-07-18)
 
 
