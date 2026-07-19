@@ -1,46 +1,72 @@
 /**
- * ResizeObserver 错误修复工具
- * 解决 Arco Design 组件库在某些情况下可能出现的 ResizeObserver loop 错误
+ * ResizeObserver loop 错误修复
+ *
+ * 问题：Arco Design 的 Select / DatePicker 等弹出组件内部使用 ResizeObserver
+ * 监听触发元素尺寸，弹出时尺寸变化触发回调，回调又引起布局变化，
+ * 形成同一帧内的循环 → 浏览器抛出 "ResizeObserver loop completed with undelivered notifications"。
+ *
+ * 修复策略：
+ * 1. 用 requestAnimationFrame 对回调做防抖，打断同帧循环
+ * 2. 正确继承原始 ResizeObserver，保留 prototype 链和 instanceof 检查
+ * 3. 全局 error 事件兜底拦截
  */
 
 const setupResizeObserverFix = () => {
-  // 全局捕获 ResizeObserver 错误
-  window.addEventListener('error', (event) => {
-    if (event.message && event.message.includes('ResizeObserver loop')) {
-      console.warn('捕获到 ResizeObserver loop 错误，已阻止报错:', event.message);
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  });
+  if (!window.ResizeObserver) return;
 
-  // 使用 unhandledrejection 捕获异步错误
-  window.addEventListener('unhandledrejection', (event) => {
-    if (event.reason && event.reason.message && event.reason.message.includes('ResizeObserver loop')) {
-      console.warn('捕获到未处理的 ResizeObserver loop 错误，已阻止报错:', event.reason.message);
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  });
+  const OriginalResizeObserver = window.ResizeObserver;
 
-  // Monkey patch ResizeObserver 以添加错误处理
-  if (window.ResizeObserver) {
-    const originalResizeObserver = window.ResizeObserver;
-    
-    window.ResizeObserver = function(callback) {
-      const wrappedCallback = (entries, observer) => {
+  // 正确继承，保留原型链
+  class PatchedResizeObserver extends OriginalResizeObserver {
+    constructor(callback) {
+      let scheduled = false;
+      let pendingEntries = [];
+      let pendingObserver = null;
+
+      const flush = () => {
+        scheduled = false;
+        const entries = pendingEntries;
+        const observer = pendingObserver;
+        pendingEntries = [];
+        pendingObserver = null;
         try {
           callback(entries, observer);
-        } catch (error) {
-          console.warn('ResizeObserver 回调执行错误，已阻止:', error);
+        } catch (err) {
+          // ResizeObserver loop 错误本身无害，静默丢弃
+          if (err && err.message && err.message.includes('ResizeObserver loop')) {
+            return;
+          }
+          throw err;
         }
       };
-      
-      return new originalResizeObserver(wrappedCallback);
-    };
+
+      const wrappedCallback = (entries, observer) => {
+        pendingEntries = entries;
+        pendingObserver = observer;
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(flush);
+      };
+
+      super(wrappedCallback);
+    }
   }
+
+  window.ResizeObserver = PatchedResizeObserver;
+
+  // 全局兜底：即使防抖漏网，也阻止 error 事件传播
+  window.addEventListener(
+    'error',
+    (event) => {
+      if (event.message && event.message.includes('ResizeObserver loop')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    true // 捕获阶段，优先于其他 handler
+  );
 };
 
-// 自动初始化
 if (typeof window !== 'undefined') {
   setupResizeObserverFix();
 }
