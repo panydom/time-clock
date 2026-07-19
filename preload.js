@@ -73,4 +73,6 @@ contextBridge.exposeInMainWorld('electron', {
     selectActionFile: (filterName) => ipcRenderer.invoke('select-action-file', filterName),
     // 获取已安装软件列表
     getInstalledSoftware: () => ipcRenderer.invoke('get-installed-software'),
+    // 切换开发者工具
+    toggleDevTools: () => ipcRenderer.invoke('toggle-dev-tools'),
 });

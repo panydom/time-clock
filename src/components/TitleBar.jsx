@@ -94,7 +94,29 @@ export function TitleBar() {
                 </span>
                 <span className="title-bar-text">
                     待办事项 · 时间管理
-                    {isDevMode && <span className="title-bar-dev-badge">开发版</span>}
+                    {isDevMode && (
+                        <span 
+                            className="title-bar-dev-badge"
+                            onClick={(e) => {
+                                e.stopPropagation(); // 防止事件冒泡到标题栏的双击事件
+                                if (window.electron?.toggleDevTools) {
+                                    window.electron.toggleDevTools().catch(error => {
+                                        console.error('切换开发者工具失败:', error);
+                                    });
+                                } else {
+                                    console.log('开发工具切换功能需要在 Electron 环境中使用');
+                                }
+                            }}
+                            onDoubleClick={(e) => {
+                                e.stopPropagation(); // 防止双击事件冒泡到标题栏的双击最大化事件
+                                e.preventDefault();  // 防止默认的双击行为
+                            }}
+                            title="点击切换开发者工具"
+                            style={{ cursor: 'pointer' }}
+                        >
+                            开发版
+                        </span>
+                    )}
                     {appVersion && <span className="title-bar-version">v{appVersion}</span>}
                 </span>
             </div>
