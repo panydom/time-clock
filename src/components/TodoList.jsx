@@ -82,16 +82,16 @@ function TodoItemContent({ todo, onDelete, onToggle, onTogglePin, focusId, dragH
 
     const getRepeatLabel = (repeat) => {
         const labels = {
-            minutely: '\u6bcf\u5206\u949f',
-            hourly: '\u6bcf\u5c0f\u65f6',
-            daily: '\u6bcf\u5929',
-            weekly: '\u6bcf\u5468',
-            monthly: '\u6bcf\u6708',
-            quarterly: '\u6bcf\u4e2a\u5b63\u5ea6',
-            yearly: '\u6bcf\u5e74',
-            weekdays: '\u5de5\u4f5c\u65e5',
+            minutely: '每分钟',
+            hourly: '每小时',
+            daily: '每天',
+            weekly: '每周',
+            monthly: '每月',
+            quarterly: '每个季度',
+            yearly: '每年',
+            weekdays: '工作日',
         };
-        return labels[repeat] || '\u4e0d\u91cd\u590d';
+        return labels[repeat] || '不重复';
     };
 
     return (
@@ -131,14 +131,14 @@ function TodoItemContent({ todo, onDelete, onToggle, onTogglePin, focusId, dragH
             <button
                 className="pin-btn"
                 onClick={() => onTogglePin(todo.id, !todo.pinned)}
-                title={todo.pinned ? '\u53d6\u6d88\u7f6e\u9876' : '\u7f6e\u9876'}
+                title={todo.pinned ? '取消置顶' : '置顶'}
             >
                 {todo.pinned ? <Pin size={15} /> : <PinOff size={15} />}
             </button>
             <button
                 className="delete-btn"
                 onClick={() => onDelete(todo.id)}
-                title="\u5220\u9664"
+                title="删除"
             >
                 <DeleteIcon />
             </button>
@@ -178,7 +178,7 @@ function SortableTodoItem({ todo, onDelete, onToggle, onTogglePin, focusId, acti
                 className={`todo-item ${todo.completed ? 'completed' : ''} ${isOverdue(todo.reminderTime, todo.repeat) && !todo.completed ? 'overdue' : ''
                     } ${todo.pinned ? 'pinned' : ''} ${todo.id === focusId ? 'highlight' : ''} ${isDragging ? 'sort-placeholder' : ''} ${showDropIndicator ? 'drop-target' : ''}`}
             >
-                {showDropIndicator && <div className="drop-indicator"><span>\u677e\u5f00\u6b64\u5904</span></div>}
+                {showDropIndicator && <div className="drop-indicator"><span>松开此处</span></div>}
                 <TodoItemContent
                     todo={todo}
                     onDelete={onDelete}
