@@ -8,18 +8,29 @@ export function SoftwarePicker({ visible, onClose, onSelect }) {
     const [search, setSearch] = useState('');
     const [error, setError] = useState(null);
     const searchRef = useRef(null);
+    const cachedListRef = useRef(null);
+    const [lastRefresh, setLastRefresh] = useState(null);
 
     useEffect(() => {
         if (!visible) {
             setSearch('');
             return;
         }
-        loadSoftware();
+        
+        // 检查缓存是否存在且有效期内（5分钟内）
+        const now = Date.now();
+        if (cachedListRef.current && lastRefresh && (now - lastRefresh < 5 * 60 * 1000)) {
+            setList(cachedListRef.current);
+            setError(null);
+        } else {
+            loadSoftware();
+        }
+        
         // 自动聚焦搜索框
         setTimeout(() => searchRef.current?.focus?.(), 200);
     }, [visible]);
 
-    const loadSoftware = async () => {
+    const loadSoftware = async (forceRefresh = false) => {
         setLoading(true);
         setError(null);
         try {
@@ -28,8 +39,13 @@ export function SoftwarePicker({ visible, onClose, onSelect }) {
                 setList([]);
                 return;
             }
+            
             const result = await window.electron.getInstalledSoftware();
             if (result?.success && Array.isArray(result.list)) {
+                // 更新缓存和列表
+                const now = Date.now();
+                cachedListRef.current = result.list;
+                setLastRefresh(now);
                 setList(result.list);
             } else {
                 setError(result?.error || '获取软件列表失败');
@@ -41,6 +57,10 @@ export function SoftwarePicker({ visible, onClose, onSelect }) {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleRefresh = () => {
+        loadSoftware(true);
     };
 
     const filteredList = useMemo(() => {
@@ -79,6 +99,16 @@ export function SoftwarePicker({ visible, onClose, onSelect }) {
                         placeholder="搜索软件名称或路径..."
                         prefix="🔍"
                         allowClear
+                        suffix={
+                            <button
+                                className="software-picker-refresh-btn"
+                                onClick={handleRefresh}
+                                disabled={loading}
+                                title={lastRefresh ? `最后刷新: ${new Date(lastRefresh).toLocaleString()}` : '点击刷新'}
+                            >
+                                🔄
+                            </button>
+                        }
                     />
                 </div>
 
@@ -130,6 +160,19 @@ export function SoftwarePicker({ visible, onClose, onSelect }) {
                         )}
                     </div>
                 )}
+
+                {/* 状态栏 */}
+                <div className="software-picker-status">
+                    <span className="software-picker-count">
+                        共 {list.length} 个软件
+                        {list.length !== filteredList.length && ` (筛选后 ${filteredList.length} 个)`}
+                    </span>
+                    {lastRefresh && (
+                        <span className="software-picker-last-refresh">
+                            最后更新: {new Date(lastRefresh).toLocaleString()}
+                        </span>
+                    )}
+                </div>
             </div>
         </Modal>
     );

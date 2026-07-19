@@ -2,6 +2,54 @@
    Software Picker Modal
    ============================================== */
 
+/* 刷新按钮样式 */
+.software-picker-refresh-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 4px;
+    color: #4e5969;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.software-picker-refresh-btn:hover {
+    background-color: #f2f3f5;
+    color: #165dff;
+}
+
+.software-picker-refresh-btn:active {
+    transform: scale(0.95);
+}
+
+.software-picker-refresh-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* 状态栏样式 */
+.software-picker-status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0 0;
+    margin-top: 12px;
+    border-top: 1px solid #f2f3f5;
+    font-size: 12px;
+    color: #86909c;
+}
+
+.software-picker-count {
+    font-weight: 500;
+}
+
+.software-picker-last-refresh {
+    font-style: italic;
+}
+
 .software-picker-modal {
     --picker-radius: var(--radius-md, 8px);
 }

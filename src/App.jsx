@@ -174,9 +174,10 @@ function App() {
         setCreateModalVisible(true);
     };
 
-    const handleCancelCreate = () => {
-        setCreateModalVisible(false);
-    };
+const handleCancelCreate = () => {
+    setCreateModalVisible(false);
+    // 表单重置会通过 resetTrigger 处理
+};
 
     const handleCreateFromModal = async (todoData) => {
         const success = await handleAddTodo(todoData);
@@ -453,8 +454,15 @@ function App() {
                 onCancel={handleCancelCreate}
                 footer={null}
                 width={520} maskClosable={false}
+                afterClose={() => {
+                    // Modal 完全关闭后，触发表单重置以确保下次打开时是干净的
+                    setCreateModalVisible(false);
+                }}
             >
-                <TodoForm onSubmit={handleCreateFromModal} />
+                <TodoForm 
+                    key={`todo-form-${createModalVisible}`}
+                    onSubmit={handleCreateFromModal} 
+                />
             </Modal>
 
             <Modal

@@ -11,7 +11,7 @@ const ACTION_TYPES = [
     { value: 'close', label: '关闭进程', icon: '🛑' },
 ];
 
-export function TodoForm({ onSubmit }) {
+export function TodoForm({ onSubmit, resetTrigger }) {
     const [title, setTitle] = useState('');
     const [reminderTime, setReminderTime] = useState(null);
     const [repeat, setRepeat] = useState('none');
@@ -34,6 +34,22 @@ export function TodoForm({ onSubmit }) {
         const timer = setTimeout(() => setActionMessage(null), 3000);
         return () => clearTimeout(timer);
     }, [actionMessage]);
+
+    // 监听重置信号，用于清空表单
+    useEffect(() => {
+        if (resetTrigger !== undefined) {
+            setTitle('');
+            setReminderTime(null);
+            setRepeat('none');
+            setActionEnabled(false);
+            setActionType('open');
+            setActionTarget('');
+            setActionTesting(false);
+            setActionMessage(null);
+            setError(null);
+            setLoading(false);
+        }
+    }, [resetTrigger]);
 
     const showActionMsg = (type, text) => {
         setActionMessage({ type, text });

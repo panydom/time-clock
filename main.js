@@ -1450,7 +1450,7 @@ function scanInstalledSoftware() {
         // 创建临时PowerShell脚本文件避免null字节问题
         const tempScriptPath = path.join(app.getPath('temp'), 'scan-software-temp.ps1');
         
-           // 核心功能版PowerShell脚本 - 聚焦Uninstall注册表
+           // 完整扫描策略 - 包含所有主要注册表源和文件系统源
         const psScript = `
 $ErrorActionPreference='Stop'
 
@@ -1466,28 +1466,67 @@ return $text}
 
 $results=@()
 
-$paths=@(
-'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
-)
-
-foreach($up in $paths){
-if(Test-Path $up){
-Get-ChildItem $up -ErrorAction SilentlyContinue|ForEach-Object{
-$name=$_.GetValue('DisplayName')
-$icon=$_.GetValue('DisplayIcon')
-if($name -and $icon){
+# 1. App Paths - 可直接启动的程序
+$appPaths='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths'
+if(Test-Path $appPaths){
+Get-ChildItem $appPaths|ForEach-Object{
+$exeName=$_.PSChildName;$exePath=$_.GetValue('')
+if($exePath -and (Test-Path $exePath)){
+$name=[System.IO.Path]::GetFileNameWithoutExtension($exeName)
+if($name -notmatch '^(conhost|cmd|dllhost|rundll32|sihost|smss|csrss|wininit|services|lsass|svchost|fontdrv|spoolsv|taskhost|runtimebroker|startmenuexperiencehost|searchapp|shellexperiencehost|systemsettings|windowsinternal|securityhealth)$'){
 $fixedName=Fix-ChineseEncoding $name
-$exe=($icon -split',')[0]
-if($exe -and (Test-Path $exe -ErrorAction SilentlyContinue)){
-$results+=@{Name=$fixedName;Path=$exe;Source='Uninstall'}
-}
+$results+=@{Name=$fixedName;Path=$exePath;Source='AppPaths'}
 }
 }
 }
 }
 
+# 2. Uninstall注册表 - 系统级和用户级安装程序
+$uninstallPaths=@(
+'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+)
+foreach($up in $uninstallPaths){if(Test-Path $up){Get-ChildItem $up -ErrorAction SilentlyContinue|ForEach-Object{
+$displayName=$_.GetValue('DisplayName');if($displayName){
+$installPath=$_.GetValue('InstallLocation');$displayIcon=$_.GetValue('DisplayIcon');$exePath=$null
+if($installPath -and (Test-Path $installPath)){
+$mainExe=Get-ChildItem "$installPath\\*.exe" -ErrorAction SilentlyContinue|Select-Object -First 1
+if($mainExe){$exePath=$mainExe.FullName}
+}
+if(-not $exePath -and $displayIcon){
+$iconPath=$displayIcon -replace ',.*$',''
+if($iconPath -and (Test-Path $iconPath)){$exePath=$iconPath}
+}
+if($displayName -and $exePath){
+$fixedName=Fix-ChineseEncoding $displayName
+$results+=@{Name=$fixedName;Path=$exePath;Source='Uninstall'}
+}
+}
+}
+}}
+
+# 3. HKCU Uninstall - 用户级安装程序
+$userUninstall='HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+if(Test-Path $userUninstall){Get-ChildItem $userUninstall -ErrorAction SilentlyContinue|ForEach-Object{
+$displayName=$_.GetValue('DisplayName');if($displayName){
+$installPath=$_.GetValue('InstallLocation');$displayIcon=$_.GetValue('DisplayIcon');$exePath=$null
+if($installPath -and (Test-Path $installPath)){
+$mainExe=Get-ChildItem "$installPath\\*.exe" -ErrorAction SilentlyContinue|Select-Object -First 1
+if($mainExe){$exePath=$mainExe.FullName}
+}
+if(-not $exePath -and $displayIcon){
+$iconPath=$displayIcon -replace ',.*$',''
+if($iconPath -and (Test-Path $iconPath)){$exePath=$iconPath}
+}
+if($displayName -and $exePath){
+$fixedName=Fix-ChineseEncoding $displayName
+$results+=@{Name=$fixedName;Path=$exePath;Source='UserInstall'}
+}
+}
+}
+}
+
+# 去重 - 按Path去重，保留第一个出现的
 $seen=@{}
 $uniqueResults=$results|Where-Object{
 if($seen[$_.Path]-eq $null){
