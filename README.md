@@ -41,87 +41,73 @@
 
 TimeClock 提供完整的命令行接口，方便批处理和脚本集成。
 
-### 基本用法
+### CLI 位置和使用方式
 
+**已安装版本**：CLI程序位于安装目录下的 `time-clock-cli.exe`，可以直接运行：
 ```bash
-# 显示帮助信息
+# Windows 安装目录示例
+cd "C:\Program Files\TimeClock"
+time-clock-cli.exe --help
+```
+
+> 🤖 **AI 集成提示**：可以将CLI程序路径添加到系统PATH，或通过AI助手在安装目录中调用CLI命令，实现自然语言操控待办事项管理。例如："帮我添加一个明天下午3点的会议提醒"
+
+**源代码开发版本**：在源代码目录中可以通过 npm 脚本使用：
+```bash
+cd time-clock
 npm run cli -- --help
-
-# 或直接使用构建后的CLI
-time-clock-cli --help
 ```
 
-### CLI 命令
+### CLI 命令参考
 
-#### 列出待办事项
+| 命令 | 语法 | 说明 | 示例 |
+|------|------|------|------|
+| **list** | `list [选项]` | 列出待办事项 | `npm run cli -- list` |
+| | `--all` | 显示所有待办（包括已完成的） | `npm run cli -- list --all` |
+| | `--completed` | 只显示已完成的待办 | `npm run cli -- list --completed` |
+| | `--pending` | 只显示未完成的待办（默认） | `npm run cli -- list --pending` |
+| **add** | `add <标题> [选项]` | 添加新的待办事项 | `npm run cli -- add "新任务"` |
+| | `--time <时间>` | 设置提醒时间 | `npm run cli -- add "会议" --time "2024-12-25 14:00"` |
+| | `--repeat <周期>` | 设置重复周期 | `npm run cli -- add "打卡" --repeat daily` |
+| | `--pin` | 置顶待办 | `npm run cli -- add "紧急" --pin` |
+| | `--action <JSON>` | 设置自动执行动作 | `npm run cli -- add "启动" --action '{"type":"open","target":"code"}'` |
+| **complete** | `complete <ID>` | 标记待办为已完成 | `npm run cli -- complete 123` |
+| **uncomplete** | `uncomplete <ID>` | 重新激活待办 | `npm run cli -- uncomplete 123` |
+| **delete** | `delete <ID>` | 删除待办事项 | `npm run cli -- delete 123` |
+| **update** | `update <ID> [选项]` | 更新待办事项 | `npm run cli -- update 123 --title "新标题"` |
+| | `--title <标题>` | 更新标题 | `npm run cli -- update 123 --title "新标题"` |
+| | `--time <时间>` | 更新提醒时间 | `npm run cli -- update 123 --time "15:00"` |
+| | `--repeat <周期>` | 更新重复周期 | `npm run cli -- update 123 --repeat weekly` |
+| **show** | `show <ID>` | 显示待办详情 | `npm run cli -- show 123` |
+| **search** | `search <关键词> [选项]` | 搜索待办事项 | `npm run cli -- search "会议"` |
+| | `--all` | 在所有待办中搜索 | `npm run cli -- search "会议" --all` |
+| **stats** | `stats` | 显示统计信息 | `npm run cli -- stats` |
+| **clear-completed** | `clear-completed` | 清空已完成的待办 | `npm run cli -- clear-completed` |
 
-```bash
-# 列出所有未完成的待办事项
-npm run cli -- list
+### 命令详细说明
 
-# 列出所有待办事项（包括已完成的）
-npm run cli -- list --all
+#### 列出待办 (list)
+显示待办事项列表，支持过滤选项：
+- 默认只显示未完成的待办
+- 使用 `--all` 查看所有待办
+- 使用 `--completed` 查看已完成的待办
 
-# 只列出已完成的待办事项
-npm run cli -- list --completed
-```
+#### 添加待办 (add)
+创建新的待办事项，支持多种配置选项：
+- **时间格式**：`YYYY-MM-DD HH:mm`、`YYYY-MM-DDTHH:mm`、`tomorrow HH:mm`
+- **重复周期**：`minutely`、`hourly`、`daily`、`weekly`、`monthly`、`quarterly`、`yearly`、`weekdays`
+- **自动动作**：支持 `open`（打开文件/程序/URL）、`command`（运行命令）、`close`（关闭进程）
 
-#### 添加待办事项
-
-```bash
-# 添加简单的待办事项
-npm run cli -- add "完成项目报告"
-
-# 添加带提醒时间的待办事项
-npm run cli -- add "团队会议" --time "2024-12-25 14:00"
-
-# 添加明日提醒的待办事项
-npm run cli -- add "买生日礼物" --time "tomorrow 9:00"
-
-# 添加重复任务
-npm run cli -- add "每日打卡" --time "9:00" --repeat daily
-
-# 添加置顶待办
-npm run cli -- add "紧急任务" --pin
-
-# 添加带自动执行动作的待办
-npm run cli -- add "启动开发环境" --time "9:00" --action '{"type":"open","target":"code"}'
-```
-
-#### 管理待办事项
-
-```bash
-# 标记待办为已完成
-npm run cli -- complete <待办ID>
-
-# 重新激活待办
-npm run cli -- uncomplete <待办ID>
-
-# 删除待办事项
-npm run cli -- delete <待办ID>
-
-# 更新待办事项
-npm run cli -- update <待办ID> --title "新标题" --time "2024-12-26 10:00"
-
-# 显示待办详情
-npm run cli -- show <待办ID>
-```
+#### 管理待办
+- **complete/uncomplete**：切换待办完成状态
+- **delete**：永久删除待办事项
+- **update**：修改待办的标题、时间、重复设置等
+- **show**：查看待办的详细信息
 
 #### 搜索和统计
-
-```bash
-# 搜索待办事项
-npm run cli -- search "会议"
-
-# 在所有待办中搜索（包括已完成的）
-npm run cli -- search "会议" --all
-
-# 显示统计信息
-npm run cli -- stats
-
-# 清空已完成的待办
-npm run cli -- clear-completed
-```
+- **search**：按关键词搜索待办标题
+- **stats**：显示完成率、置顶数量、提醒设置等统计信息
+- **clear-completed**：批量删除所有已完成的待办
 
 ### 时间格式支持
 
@@ -276,82 +262,9 @@ npm run build:linux  # Linux
 npm run build:all    # 所有平台
 ```
 
-### CLI安装和全局使用
+### 跨平台支持
 
-#### 方法一：通过npm脚本使用
-```bash
-# 临时使用CLI
-npm run cli -- [命令] [选项]
-
-# 示例：列出所有待办
-npm run cli -- list
-```
-
-#### 方法二：构建独立CLI程序
-```bash
-# 构建CLI可执行文件
-npm run build-cli
-
-# 构建后，CLI程序位于 cli-dist/time-clock-cli.exe
-# 可以直接运行
-cli-dist\time-clock-cli.exe list
-```
-
-#### 方法三：全局安装（推荐用于脚本集成）
-```bash
-# 构建CLI
-npm run build-cli
-
-# Windows: 将CLI添加到系统PATH
-# 1. 复制 cli-dist\time-clock-cli.exe 到 C:\Windows\ 或其他PATH目录
-# 2. 或者创建快捷方式
-
-# 之后可以全局使用
-time-clock-cli list
-time-clock-cli add "新任务"
-```
-
-#### 方法四：创建批处理脚本
-对于需要定期执行的任务，可以创建批处理脚本：
-
-```batch
-@echo off
-REM todo-scheduler.bat - 定时任务调度脚本
-cd /d "C:\Program Files\TimeClock"
-time-clock-cli.exe add "每日备份" --time "daily 23:00" --action {"type":"command","target":"C:\\scripts\\backup.bat"}
-```
-
-### Linux/macOS 安装
-
-#### 构建Linux/macOS版本
-```bash
-npm run build:linux  # Linux
-npm run build:mac    # macOS
-```
-
-#### Linux CLI使用
-```bash
-# 构建CLI
-npm run build-cli
-
-# 运行CLI（Linux）
-./cli-dist/time-clock-cli list
-
-# 添加到PATH
-sudo cp cli-dist/time-clock-cli /usr/local/bin/time-clock-cli
-```
-
-#### macOS CLI使用
-```bash
-# 构建CLI
-npm run build-cli
-
-# 运行CLI（macOS）
-./cli-dist/time-clock-cli list
-
-# 添加到PATH
-sudo cp cli-dist/time-clock-cli /usr/local/bin/time-clock-cli
-```
+> ⚠️ **注意**：目前主要针对Windows平台开发和测试。macOS和Linux版本虽然可以编译，但尚未进行完整测试。如果您需要在这些平台上使用，请自行编译尝试，并可能需要根据具体环境进行调整。
 
 ## 使用说明
 
