@@ -62,52 +62,27 @@ npm run cli -- --help
 
 | 命令 | 语法 | 说明 | 示例 |
 |------|------|------|------|
-| **list** | `list [选项]` | 列出待办事项 | `npm run cli -- list` |
-| | `--all` | 显示所有待办（包括已完成的） | `npm run cli -- list --all` |
-| | `--completed` | 只显示已完成的待办 | `npm run cli -- list --completed` |
-| | `--pending` | 只显示未完成的待办（默认） | `npm run cli -- list --pending` |
-| **add** | `add <标题> [选项]` | 添加新的待办事项 | `npm run cli -- add "新任务"` |
-| | `--time <时间>` | 设置提醒时间 | `npm run cli -- add "会议" --time "2024-12-25 14:00"` |
-| | `--repeat <周期>` | 设置重复周期 | `npm run cli -- add "打卡" --repeat daily` |
-| | `--pin` | 置顶待办 | `npm run cli -- add "紧急" --pin` |
-| | `--action <JSON>` | 设置自动执行动作 | `npm run cli -- add "启动" --action '{"type":"open","target":"code"}'` |
-| **complete** | `complete <ID>` | 标记待办为已完成 | `npm run cli -- complete 123` |
-| **uncomplete** | `uncomplete <ID>` | 重新激活待办 | `npm run cli -- uncomplete 123` |
-| **delete** | `delete <ID>` | 删除待办事项 | `npm run cli -- delete 123` |
-| **update** | `update <ID> [选项]` | 更新待办事项 | `npm run cli -- update 123 --title "新标题"` |
-| | `--title <标题>` | 更新标题 | `npm run cli -- update 123 --title "新标题"` |
-| | `--time <时间>` | 更新提醒时间 | `npm run cli -- update 123 --time "15:00"` |
-| | `--repeat <周期>` | 更新重复周期 | `npm run cli -- update 123 --repeat weekly` |
-| **show** | `show <ID>` | 显示待办详情 | `npm run cli -- show 123` |
-| **search** | `search <关键词> [选项]` | 搜索待办事项 | `npm run cli -- search "会议"` |
-| | `--all` | 在所有待办中搜索 | `npm run cli -- search "会议" --all` |
-| **stats** | `stats` | 显示统计信息 | `npm run cli -- stats` |
-| **clear-completed** | `clear-completed` | 清空已完成的待办 | `npm run cli -- clear-completed` |
-
-### 命令详细说明
-
-#### 列出待办 (list)
-显示待办事项列表，支持过滤选项：
-- 默认只显示未完成的待办
-- 使用 `--all` 查看所有待办
-- 使用 `--completed` 查看已完成的待办
-
-#### 添加待办 (add)
-创建新的待办事项，支持多种配置选项：
-- **时间格式**：`YYYY-MM-DD HH:mm`、`YYYY-MM-DDTHH:mm`、`tomorrow HH:mm`
-- **重复周期**：`minutely`、`hourly`、`daily`、`weekly`、`monthly`、`quarterly`、`yearly`、`weekdays`
-- **自动动作**：支持 `open`（打开文件/程序/URL）、`command`（运行命令）、`close`（关闭进程）
-
-#### 管理待办
-- **complete/uncomplete**：切换待办完成状态
-- **delete**：永久删除待办事项
-- **update**：修改待办的标题、时间、重复设置等
-- **show**：查看待办的详细信息
-
-#### 搜索和统计
-- **search**：按关键词搜索待办标题
-- **stats**：显示完成率、置顶数量、提醒设置等统计信息
-- **clear-completed**：批量删除所有已完成的待办
+| **list** | `list [选项]` | 列出待办事项 | `time-clock-cli.exe list` |
+| | `--all` | 显示所有待办（包括已完成的） | `time-clock-cli.exe list --all` |
+| | `--completed` | 只显示已完成的待办 | `time-clock-cli.exe list --completed` |
+| | `--pending` | 只显示未完成的待办（默认） | `time-clock-cli.exe list --pending` |
+| **add** | `add <标题> [选项]` | 添加新的待办事项 | `time-clock-cli.exe add "新任务"` |
+| | `--time <时间>` | 设置提醒时间 | `time-clock-cli.exe add "会议" --time "2024-12-25 14:00"` |
+| | `--repeat <周期>` | 设置重复周期 | `time-clock-cli.exe add "打卡" --repeat daily` |
+| | `--pin` | 置顶待办 | `time-clock-cli.exe add "紧急" --pin` |
+| | `--action <JSON>` | 设置自动执行动作 | `time-clock-cli.exe add "启动" --action '{"type":"open","target":"code"}'` |
+| **complete** | `complete <ID>` | 标记待办为已完成 | `time-clock-cli.exe complete 123` |
+| **uncomplete** | `uncomplete <ID>` | 重新激活待办 | `time-clock-cli.exe uncomplete 123` |
+| **delete** | `delete <ID>` | 删除待办事项 | `time-clock-cli.exe delete 123` |
+| **update** | `update <ID> [选项]` | 更新待办事项 | `time-clock-cli.exe update 123 --title "新标题"` |
+| | `--title <标题>` | 更新标题 | `time-clock-cli.exe update 123 --title "新标题"` |
+| | `--time <时间>` | 更新提醒时间 | `time-clock-cli.exe update 123 --time "15:00"` |
+| | `--repeat <周期>` | 更新重复周期 | `time-clock-cli.exe update 123 --repeat weekly` |
+| **show** | `show <ID>` | 显示待办详情 | `time-clock-cli.exe show 123` |
+| **search** | `search <关键词> [选项]` | 搜索待办事项 | `time-clock-cli.exe search "会议"` |
+| | `--all` | 在所有待办中搜索 | `time-clock-cli.exe search "会议" --all` |
+| **stats** | `stats` | 显示统计信息 | `time-clock-cli.exe stats` |
+| **clear-completed** | `clear-completed` | 清空已完成的待办 | `time-clock-cli.exe clear-completed` |
 
 ### 时间格式支持
 
@@ -133,18 +108,18 @@ npm run cli -- --help
 
 1. **打开文件/程序/URL**
    ```bash
-   npm run cli -- add "打开文档" --time "9:00" --action '{"type":"open","target":"C:\\path\\to\\file.docx"}'
-   npm run cli -- add "查看邮件" --time "9:00" --action '{"type":"open","target":"https://mail.google.com"}'
+   time-clock-cli.exe add "打开文档" --time "9:00" --action '{"type":"open","target":"C:\\path\\to\\file.docx"}'
+   time-clock-cli.exe add "查看邮件" --time "9:00" --action '{"type":"open","target":"https://mail.google.com"}'
    ```
 
 2. **运行命令**
    ```bash
-   npm run cli -- add "系统清理" --time "23:00" --action '{"type":"command","target":"cleanmgr"}'
+   time-clock-cli.exe add "系统清理" --time "23:00" --action '{"type":"command","target":"cleanmgr"}'
    ```
 
 3. **关闭进程**
    ```bash
-   npm run cli -- add "关闭程序" --time "23:30" --action '{"type":"close","target":"notepad.exe"}'
+   time-clock-cli.exe add "关闭程序" --time "23:30" --action '{"type":"close","target":"notepad.exe"}'
    ```
 
 ## 定时任务执行
@@ -158,13 +133,13 @@ TimeClock 支持在提醒时间到达时自动执行各种任务，让您的待�
 
 ```bash
 # 打开本地文件
-npm run cli -- add "查看报告" --time "9:00" --action '{"type":"open","target":"C:\\Users\\User\\Documents\\report.pdf"}'
+time-clock-cli.exe add "查看报告" --time "9:00" --action '{"type":"open","target":"C:\\Users\\User\\Documents\\report.pdf"}'
 
 # 打开应用程序
-npm run cli -- add "启动开发工具" --time "9:00" --action '{"type":"open","target":"code"}'
+time-clock-cli.exe add "启动开发工具" --time "9:00" --action '{"type":"open","target":"code"}'
 
 # 打开网址
-npm run cli -- add "查看邮件" --time "8:30" --action '{"type":"open","target":"https://mail.google.com"}'
+time-clock-cli.exe add "查看邮件" --time "8:30" --action '{"type":"open","target":"https://mail.google.com"}'
 ```
 
 #### 2. 执行系统命令 (command)
@@ -172,13 +147,13 @@ npm run cli -- add "查看邮件" --time "8:30" --action '{"type":"open","target
 
 ```bash
 # Windows 系统清理
-npm run cli -- add "清理临时文件" --time "22:00" --action '{"type":"command","target":"cleanmgr"}'
+time-clock-cli.exe add "清理临时文件" --time "22:00" --action '{"type":"command","target":"cleanmgr"}'
 
 # 创建备份文件夹
-npm run cli -- add "创建备份" --time "23:00" --action '{"type":"command","target":"mkdir C:\\backup\\%date:~0,4%%date:~5,2%%date:~8,2%"}'
+time-clock-cli.exe add "创建备份" --time "23:00" --action '{"type":"command","target":"mkdir C:\\backup\\%date:~0,4%%date:~5,2%%date:~8,2%"}'
 
 # 运行自定义脚本
-npm run cli -- add "执行维护脚本" --time "2:00" --action '{"type":"command","target":"C:\\scripts\\maintenance.bat"}'
+time-clock-cli.exe add "执行维护脚本" --time "2:00" --action '{"type":"command","target":"C:\\scripts\\maintenance.bat"}'
 ```
 
 #### 3. 关闭进程 (close)
@@ -186,10 +161,10 @@ npm run cli -- add "执行维护脚本" --time "2:00" --action '{"type":"command
 
 ```bash
 # 关闭指定程序
-npm run cli -- add "关闭游戏" --time "23:30" --action '{"type":"close","target":"minecraft.exe"}'
+time-clock-cli.exe add "关闭游戏" --time "23:30" --action '{"type":"close","target":"minecraft.exe"}'
 
 # 关闭浏览器
-npm run cli -- add "关闭浏览器" --time "23:00" --action '{"type":"close","target":"chrome.exe"}'
+time-clock-cli.exe add "关闭浏览器" --time "23:00" --action '{"type":"close","target":"chrome.exe"}'
 ```
 
 ### 高级配罝示例
@@ -197,19 +172,19 @@ npm run cli -- add "关闭浏览器" --time "23:00" --action '{"type":"close","t
 #### 工作日自动任务
 ```bash
 # 工作日早上启动工作环境
-npm run cli -- add "启动工作环境" --time "weekdays 8:30" --repeat weekdays --action '{"type":"open","target":"C:\\Program Files\\Microsoft Office\\Office16\\OUTLOOK.EXE"}'
+time-clock-cli.exe add "启动工作环境" --time "weekdays 8:30" --repeat weekdays --action '{"type":"open","target":"C:\\Program Files\\Microsoft Office\\Office16\\OUTLOOK.EXE"}'
 
 # 每天备份数据
-npm run cli -- add "数据备份" --time "daily 23:30" --repeat daily --action '{"type":"command","target":"xcopy C:\\data D:\\backup /E /I /Y"}'
+time-clock-cli.exe add "数据备份" --time "daily 23:30" --repeat daily --action '{"type":"command","target":"xcopy C:\\data D:\\backup /E /I /Y"}'
 ```
 
 #### 周期性系统维护
 ```bash
 # 每周清理临时文件
-npm run cli -- add "系统维护" --time "weekly 3:00" --repeat weekly --action '{"type":"command","target":"cleanmgr /sagerun:1"}'
+time-clock-cli.exe add "系统维护" --time "weekly 3:00" --repeat weekly --action '{"type":"command","target":"cleanmgr /sagerun:1"}'
 
 # 每月磁盘整理
-npm run cli -- add "磁盘整理" --time "monthly 2:00" --repeat monthly --action '{"type":"command","target":"defrag C: /U /V"}'
+time-clock-cli.exe add "磁盘整理" --time "monthly 2:00" --repeat monthly --action '{"type":"command","target":"defrag C: /U /V"}'
 ```
 
 ### 执行时机
