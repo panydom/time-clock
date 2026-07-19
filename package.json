@@ -18,7 +18,10 @@
         "build:mac": "npm run clean && npm run react-build && electron-builder --mac",
         "build:linux": "npm run clean && npm run react-build && electron-builder --linux",
         "build:all": "npm run clean && npm run react-build && npm run build-cli && electron-builder --win --mac --linux",
-        "cli": "node cli.js"
+        "cli": "node cli.js",
+        "version": "npx standard-version -r patch",
+        "publish": "node scripts/publish.mjs",
+        "release": "npm run version && npm run build:win && npm run publish"
     },
     "build": {
         "productName": "TimeClock",
