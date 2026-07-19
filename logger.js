@@ -99,6 +99,9 @@ function initLogger(appPath = null) {
         }));
     }
 
+    // 将winston实例保存到realLogger，使导出的logger可以转发调用
+    realLogger = logger;
+
     // 添加应用启动日志
     logger.info('=== 待办事项提醒应用启动 ===', {
         nodeVersion: process.version,
@@ -111,29 +114,52 @@ function initLogger(appPath = null) {
 
     // 进程异常捕获
     process.on('uncaughtException', (error) => {
-        logger.error('未捕获的异常:', { 
-            message: error.message, 
-            stack: error.stack,
-            name: error.name 
-        });
+        if (realLogger) {
+            realLogger.error('未捕获的异常:', { 
+                message: error.message, 
+                stack: error.stack,
+                name: error.name 
+            });
+        }
     });
 
     process.on('unhandledRejection', (reason, promise) => {
-        logger.error('未处理的Promise拒绝:', { 
-            reason: reason instanceof Error ? reason.message : reason,
-            promise: promise 
-        });
+        if (realLogger) {
+            realLogger.error('未处理的Promise拒绝:', { 
+                reason: reason instanceof Error ? reason.message : reason,
+                promise: promise 
+            });
+        }
     });
 }
 
-// 创建一个临时的 logger，在 initLogger 调用前使用
-// 这样模块导出时 logger 不会是 undefined
-logger = {
-    info: () => {},
-    debug: () => {},
-    warn: () => {},
-    error: () => {},
+// 真实的winston logger实例（初始化前为null）
+let realLogger = null;
+
+// 创建一个日志方法转发器，确保在initLogger之前调用不会出错
+const createLogWrapper = (methodName) => {
+    return function(...args) {
+        // 如果realLogger已经初始化且有对应方法，则调用真实方法
+        if (realLogger && typeof realLogger[methodName] === 'function') {
+            return realLogger[methodName].apply(realLogger, args);
+        }
+        // 否则静默返回（开发环境中可能会有console输出用于调试）
+        if (process.env.NODE_ENV === 'development') {
+            console.log(`[${methodName.toUpperCase()}] (logger未初始化)`, ...args);
+        }
+    };
 };
+
+// 创建一个临时logger对象，所有方法都会在logger初始化后转发到真实方法
+const exportedLogger = {
+    info: createLogWrapper('info'),
+    debug: createLogWrapper('debug'), 
+    warn: createLogWrapper('warn'),
+    error: createLogWrapper('error'),
+};
+
+// 在全局logger变量中保存引用，便于内部使用
+logger = exportedLogger;
 
 // 辅助函数：获取调用者信息
 function getCallerInfo() {
@@ -146,73 +172,89 @@ function getCallerInfo() {
 // IPC日志记录器（专门用于记录IPC通信）
 const ipcLogger = {
     incoming: (channel, data) => {
-        logger.debug(`IPC接收: ${channel}`, { 
-            data: typeof data === 'object' ? JSON.stringify(data) : data,
-            caller: getCallerInfo()
-        });
+        if (realLogger) {
+            realLogger.debug(`IPC接收: ${channel}`, { 
+                data: typeof data === 'object' ? JSON.stringify(data) : data,
+                caller: getCallerInfo()
+            });
+        }
     },
     
     outgoing: (channel, data) => {
-        logger.debug(`IPC发送: ${channel}`, { 
-            data: typeof data === 'object' ? JSON.stringify(data) : data,
-            caller: getCallerInfo()
-        });
+        if (realLogger) {
+            realLogger.debug(`IPC发送: ${channel}`, { 
+                data: typeof data === 'object' ? JSON.stringify(data) : data,
+                caller: getCallerInfo()
+            });
+        }
     },
     
     error: (channel, error) => {
-        logger.error(`IPC错误: ${channel}`, { 
-            message: error.message, 
-            stack: error.stack,
-            caller: getCallerInfo()
-        });
+        if (realLogger) {
+            realLogger.error(`IPC错误: ${channel}`, { 
+                message: error.message, 
+                stack: error.stack,
+                caller: getCallerInfo()
+            });
+        }
     }
 };
 
 // 待办事项操作日志记录器
 const todoLogger = {
     add: (todoData, result) => {
-        logger.info('添加待办事项', {
-            title: todoData.title,
-            reminderTime: todoData.reminderTime,
-            repeat: todoData.repeat,
-            result: result ? '成功' : '失败',
-            todoId: result?.id,
-            caller: getCallerInfo()
-        });
+        if (realLogger) {
+            realLogger.info('添加待办事项', {
+                title: todoData.title,
+                reminderTime: todoData.reminderTime,
+                repeat: todoData.repeat,
+                result: result ? '成功' : '失败',
+                todoId: result?.id,
+                caller: getCallerInfo()
+            });
+        }
     },
     
     delete: (id, success) => {
-        logger.info('删除待办事项', {
-            todoId: id,
-            result: success ? '成功' : '失败',
-            caller: getCallerInfo()
-        });
+        if (realLogger) {
+            realLogger.info('删除待办事项', {
+                todoId: id,
+                result: success ? '成功' : '失败',
+                caller: getCallerInfo()
+            });
+        }
     },
     
     update: (id, updates, result) => {
-        logger.info('更新待办事项', {
-            todoId: id,
-            updates: JSON.stringify(updates),
-            result: result ? '成功' : '失败',
-            caller: getCallerInfo()
-        });
+        if (realLogger) {
+            realLogger.info('更新待办事项', {
+                todoId: id,
+                updates: JSON.stringify(updates),
+                result: result ? '成功' : '失败',
+                caller: getCallerInfo()
+            });
+        }
     },
     
     get: (count) => {
-        logger.debug('获取待办事项列表', {
-            count: count,
-            caller: getCallerInfo()
-        });
+        if (realLogger) {
+            realLogger.debug('获取待办事项列表', {
+                count: count,
+                caller: getCallerInfo()
+            });
+        }
     },
     
     error: (operation, error, todoData = null) => {
-        logger.error(`待办事项操作失败: ${operation}`, {
-            operation,
-            error: error.message,
-            stack: error.stack,
-            todoData: todoData ? JSON.stringify(todoData) : null,
-            caller: getCallerInfo()
-        });
+        if (realLogger) {
+            realLogger.error(`待办事项操作失败: ${operation}`, {
+                operation,
+                error: error.message,
+                stack: error.stack,
+                todoData: todoData ? JSON.stringify(todoData) : null,
+                caller: getCallerInfo()
+            });
+        }
     }
 };
 
@@ -228,7 +270,7 @@ function getLogPaths() {
 // 导出
 module.exports = {
     initLogger,
-    logger,
+    logger: exportedLogger,
     ipcLogger,
     todoLogger,
     getCallerInfo,

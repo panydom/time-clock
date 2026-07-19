@@ -1,11 +1,11 @@
 {
     "name": "time-clock",
-    "version": "0.0.10",
+    "version": "0.0.9",
     "description": "待办事项提醒应用",
     "main": "main.js",
     "homepage": "./",
     "scripts": {
-        "start": "electron .",
+        "start": "npm run dev",
         "dev": "concurrently \"npm run react-start\" \"wait-on http://localhost:3788 && electron .\"",
         "react-start": "rspack dev",
         "react-build": "rspack build",

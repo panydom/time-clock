@@ -1,152 +1,241 @@
+
+
 import React, { useState, useEffect } from 'react';
 import '../styles/TitleBar.css';
+import UpdateDialog from './UpdateDialog';
+import { useUpdateChecker } from '../hooks/useUpdatChecker.mjs';
+import { RefreshCw } from 'lucide-react';
+
+
 
 /* --- SVG Icons for Window Controls --- */
-
-const CloseIcon = () => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M18 6L6 18" /><path d="M6 6l12 12" />
+const AppIcon = () => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="1" y="1" width="14" height="14" rx="3" fill="currentColor" opacity="0.2"/>
+        <path d="M4 4h8v1.5H4V4zm0 2.5h8V8H4v-.5zm0 2h6v1.5H4V8.5z" fill="currentColor"/>
     </svg>
 );
 
+const UpdateIcon = () => (
+    <RefreshCw size={12} />
+);
+
 const MinimizeIcon = () => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M5 12h14" />
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+        <rect x="2" y="5" width="8" height="1" rx="0.5" fill="currentColor"/>
     </svg>
 );
 
 const MaximizeIcon = () => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+        <rect x="2" y="2" width="8" height="8" rx="1" fill="none" stroke="currentColor" strokeWidth="1"/>
     </svg>
 );
 
 const RestoreIcon = () => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="7" y="7" width="14" height="14" rx="2" ry="2" />
-        <path d="M5 16V5h11" />
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+        <rect x="3" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" strokeWidth="1"/>
+        <rect x="2" y="5" width="5" height="5" rx="1" fill="none" stroke="currentColor" strokeWidth="1"/>
     </svg>
 );
 
-const AppIcon = () => (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10" />
-        <polyline points="12 6 12 12 16 14" />
+const CloseIcon = () => (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+        <path d="m6.85 6 3.1-3.1a.52.52 0 0 0-.73-.73l-3.1 3.1-3.1-3.1a.52.52 0 1 0-.73.73l3.1 3.1-3.1 3.1a.52.52 0 1 0 .73.73l3.1-3.1 3.1 3.1a.52.52 0 0 0 .73-.73z" />
     </svg>
 );
 
-export function TitleBar() {
+const TitleBar = () => {
+    const [showUpdateDialog, setShowUpdateDialog] = useState(false);
+    const [appVersion, setAppVersion] = useState('');
     const [isMaximized, setIsMaximized] = useState(false);
     const [isDevMode, setIsDevMode] = useState(false);
-    const [appVersion, setAppVersion] = useState('');
+    
+    // 使用新的更新检查 hook
+    const { isChecking: isCheckingUpdate, hasUpdate, updateInfo, error, checkForUpdates } = useUpdateChecker();
 
+    // 获取应用版本信息
     useEffect(() => {
-        // 查询当前窗口是否已最大化
-        if (window.electron?.isMaximized) {
-            window.electron.isMaximized().then(setIsMaximized);
+        if (window.electron?.getAppVersion) {
+            window.electron.getAppVersion()
+                .then(setAppVersion)
+                .catch(() => setAppVersion(''));
         }
-
-        // 判断是否为开发模式
+        
         if (window.electron?.isDev) {
             window.electron.isDev()
                 .then(setIsDevMode)
                 .catch(() => setIsDevMode(false));
         }
 
-        // 获取应用版本号
-        if (window.electron?.getAppVersion) {
-            window.electron.getAppVersion()
-                .then(setAppVersion)
-                .catch(() => setAppVersion(''));
-        }
-
         // 监听最大化/还原事件
         if (window.electron?.onMaximizeChange) {
-            const cleanup = window.electron.onMaximizeChange((maximized) => {
-                setIsMaximized(maximized);
-            });
+            const cleanup = window.electron.onMaximizeChange(setIsMaximized);
             return cleanup;
         }
     }, []);
+
+    // 组件挂载时自动检查一次更新（静默）
+    useEffect(() => {
+        console.log('TitleBar 组件挂载，开始自动检查更新...');
+        checkForUpdates(true).catch(err => {
+            console.warn('自动检查更新失败:', err);
+        });
+    }, [checkForUpdates]);
+
+    // 调试状态
+    useEffect(() => {
+        console.log('hasUpdate 状态更新:', hasUpdate, 'updateInfo:', updateInfo);
+    }, [hasUpdate, updateInfo]);
+
+    // 打开更新对话框
+    const handleOpenUpdateDialog = () => {
+        setShowUpdateDialog(true);
+    };
+
+    // 关闭更新对话框
+    const handleCloseUpdateDialog = () => {
+        setShowUpdateDialog(false);
+    };
+
+    // 双击标题栏最大化/还原
+    const handleDoubleClick = () => {
+        window.electron?.toggleMaximize();
+    };
 
     const handleMinimize = () => {
         window.electron?.minimize();
     };
 
     const handleMaximize = () => {
-        window.electron?.maximize();
+        window.electron?.toggleMaximize();
     };
 
     const handleClose = () => {
         window.electron?.close();
     };
 
-    // 双击标题栏最大化/还原
-    const handleDoubleClick = () => {
-        window.electron?.maximize();
-    };
+// 处理检查更新
+const handleCheckUpdate = async () => {
+    try {
+        const result = await checkForUpdates(false);
+        console.log('手动检查更新结果:', result);
+        
+        // 如果有更新，直接打开更新对话框
+        if (result && result.isNewer) {
+            setShowUpdateDialog(true);
+        }
+    } catch (err) {
+        console.error('手动检查更新失败:', err);
+        alert(`检查更新失败: ${err.message || '未知错误'}`);
+    }
+};
 
     return (
-        <div className="title-bar" onDoubleClick={handleDoubleClick}>
-            <div className="title-bar-left">
-                <span className="title-bar-icon">
-                    <AppIcon />
-                </span>
-                <span className="title-bar-text">
-                    待办事项 · 时间管理
-                    {isDevMode && (
-                        <span 
-                            className="title-bar-dev-badge"
-                            onClick={(e) => {
-                                e.stopPropagation(); // 防止事件冒泡到标题栏的双击事件
-                                if (window.electron?.toggleDevTools) {
-                                    window.electron.toggleDevTools().catch(error => {
-                                        console.error('切换开发者工具失败:', error);
-                                    });
-                                } else {
-                                    console.log('开发工具切换功能需要在 Electron 环境中使用');
-                                }
-                            }}
-                            onDoubleClick={(e) => {
-                                e.stopPropagation(); // 防止双击事件冒泡到标题栏的双击最大化事件
-                                e.preventDefault();  // 防止默认的双击行为
-                            }}
-                            title="点击切换开发者工具"
-                            style={{ cursor: 'pointer' }}
-                        >
-                            开发版
-                        </span>
-                    )}
-                    {appVersion && <span className="title-bar-version">v{appVersion}</span>}
-                </span>
+        <>
+            <div className="title-bar" onDoubleClick={handleDoubleClick}>
+                <div className="title-bar-left">
+                    <span className="title-bar-icon">
+                        <AppIcon />
+                    </span>
+                    <span className="title-bar-text">
+                        待办事项 · 时间管理
+                        {isDevMode && (
+                            <span 
+                                className="title-bar-dev-badge"
+                                onClick={(e) => {
+                                    e.stopPropagation(); // 防止事件冒泡到标题栏的双击事件
+                                    if (window.electron?.toggleDevTools) {
+                                        window.electron.toggleDevTools().catch(error => {
+                                            console.error('切换开发者工具失败:', error);
+                                        });
+                                    } else {
+                                        console.log('开发工具切换功能需要在 Electron 环境中使用');
+                                    }
+                                }}
+                                onDoubleClick={(e) => {
+                                    e.stopPropagation(); // 防止双击事件冒泡到标题栏的双击最大化事件
+                                    e.preventDefault();  // 防止默认的双击行为
+                                }}
+                                title="点击切换开发者工具"
+                                style={{ cursor: 'pointer' }}
+                            >
+                                开发版
+                            </span>
+                        )}
+                        {appVersion && (
+                            <>
+                                <span className="title-bar-version">v{appVersion}</span>
+                                {hasUpdate && <span className="version-update-badge" onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenUpdateDialog();
+                                    }}>new</span>}
+                            </>
+                        )}
+                    </span>
+                </div>
+
+                {/* macOS 风格红绿灯按钮放在右侧 */}
+                <div className="title-bar-center" />
+
+                <div className="title-bar-controls">
+                    <button
+                        className={`title-bar-btn title-bar-btn-update ${
+                            isCheckingUpdate ? 'updating' : ''
+                        } ${hasUpdate ? 'has-update' : ''}`}
+                        onClick={handleCheckUpdate}
+                        title={hasUpdate ? '有可用更新，点击检查' : '检查更新'}
+                        disabled={isCheckingUpdate}
+                    >
+                        <UpdateIcon />
+                        {hasUpdate && <span className="update-indicator" />}
+                    </button>
+                    <button
+                        className="title-bar-btn title-bar-btn-minimize"
+                        onClick={handleMinimize}
+                        title="最小化"
+                    >
+                        <MinimizeIcon />
+                    </button>
+                    <button
+                        className="title-bar-btn title-bar-btn-maximize"
+                        onClick={handleMaximize}
+                        title={isMaximized ? '还原' : '最大化'}
+                    >
+                        {isMaximized ? <RestoreIcon /> : <MaximizeIcon />}
+                    </button>
+                    <button
+                        className="title-bar-btn title-bar-btn-close"
+                        onClick={handleClose}
+                        title="关闭"
+                    >
+                        <CloseIcon />
+                    </button>
+                </div>
             </div>
 
-            {/* macOS 风格红绿灯按钮放在右侧 */}
-            <div className="title-bar-center" />
-
-            <div className="title-bar-controls">
-                <button
-                    className="title-bar-btn title-bar-btn-minimize"
-                    onClick={handleMinimize}
-                    title="最小化"
-                >
-                    <MinimizeIcon />
-                </button>
-                <button
-                    className="title-bar-btn title-bar-btn-maximize"
-                    onClick={handleMaximize}
-                    title={isMaximized ? '还原' : '最大化'}
-                >
-                    {isMaximized ? <RestoreIcon /> : <MaximizeIcon />}
-                </button>
-                <button
-                    className="title-bar-btn title-bar-btn-close"
-                    onClick={handleClose}
-                    title="关闭"
-                >
-                    <CloseIcon />
-                </button>
-            </div>
-        </div>
+            {/* 更新对话框 */}
+            <UpdateDialog 
+                visible={showUpdateDialog} 
+                onClose={handleCloseUpdateDialog}
+                updateInfo={updateInfo}
+                downloadProgress={0}
+                isDownloading={false}
+                onDownload={() => {
+                    console.log('开始下载更新');
+                    // 这里可以调用下载逻辑
+                }}
+                onInstall={() => {
+                    console.log('开始安装更新');
+                    // 这里可以调用安装逻辑
+                }}
+                onCancelDownload={() => {
+                    console.log('取消下载');
+                    // 这里可以调用取消下载逻辑
+                }}
+            />
+        </>
     );
-}
+};
+
+export default TitleBar;

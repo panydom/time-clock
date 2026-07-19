@@ -4,24 +4,19 @@ const fs = require('fs');
 const https = require('https');
 const { initLogger, logger, todoLogger, ipcLogger, getLogPaths } = require('./logger');
 const dataAccess = require('./data-access');
+const UpdateService = require('./src/services/UpdateService');
 const { getRegistryDataDir, setRegistryDataDir } = require('./registry');
 const { exec, execFile } = require('child_process');
 
 // 使用 Electron 原生的 app.isPackaged 判断环境，比 electron-is-dev 更可靠
-const isDev = !app.isPackaged;
+let isDev = true; // 临时设置，后续在app.whenReady中更新
 
 // ========== 开发/正式环境隔离（防止与已安装的正式版冲突） ==========
 // 问题：正式版安装运行后，npm run dev 的开发版会:
 //   1. 因为单实例锁冲突（相同 AppUserModelId）自动退出并弹回正式版
 //   2. 因为缓存目录竞争（相同 userData）无法访问缓存文件
 // 解决方案：开发版使用独立的身份标识和数据目录，实现完全隔离
-if (isDev) {
-    app.setAppUserModelId('com.timeclock.dev');
-    // 在默认 userData 路径后加 -dev 后缀，让 Electron 内部缓存完全独立
-    const devUserData = app.getPath('userData') + '-dev';
-    app.setPath('userData', devUserData);
-    app.setPath('cache', path.join(devUserData, 'Cache'));
-}
+// 注意：app相关的设置需要延迟到app.whenReady中执行
 
 let mainWindow;
 let compactWindow = null;
@@ -30,22 +25,11 @@ let overlayEnabled = true; // 是否启用右下角浮层提醒
 let tray = null;
 let reminderTimers = {}; // todoId → setTimeout ID
 const processingReminders = new Set(); // 防止同一待办被并发执行提醒
+let updateService = null; // 更新服务实例
 
 // ========== 单实例锁 ==========
-const gotTheLock = app.requestSingleInstanceLock();
-
-if (!gotTheLock) {
-    app.quit();
-} else {
-    app.on('second-instance', () => {
-        logger.info('检测到第二个实例启动，聚焦已有主窗口');
-        if (mainWindow) {
-            if (!mainWindow.isVisible()) mainWindow.show();
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.focus();
-        }
-    });
-}
+// 注意：单实例锁需要在app.whenReady中设置
+let gotTheLock = false;
 
 function createWindow() {
     logger.info('开始创建主窗口', {
@@ -1258,8 +1242,37 @@ function getAppDisplayName() {
 }
 
 app.whenReady().then(async () => {
+    // 设置准确的isDev值（修复Electron 40+兼容性）
+    isDev = !app.isPackaged;
+    
+    // 开发/正式环境隔离设置
+    if (isDev) {
+        app.setAppUserModelId('com.timeclock.dev');
+        // 在默认 userData 路径后加 -dev 后缀，让 Electron 内部缓存完全独立
+        const devUserData = app.getPath('userData') + '-dev';
+        app.setPath('userData', devUserData);
+        app.setPath('cache', path.join(devUserData, 'Cache'));
+    }
+    
     // 设置应用名称
     app.setName(getAppDisplayName());
+
+    // 设置单实例锁
+    gotTheLock = app.requestSingleInstanceLock();
+    if (!gotTheLock) {
+        logger.info('检测到应用已在运行，即将退出');
+        app.quit();
+        return;
+    }
+    
+    app.on('second-instance', () => {
+        logger.info('检测到第二个实例启动，聚焦已有主窗口');
+        if (mainWindow) {
+            if (!mainWindow.isVisible()) mainWindow.show();
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+        }
+    });
 
     // 初始化 logger（日志放在软件所在目录）
     // 不传入 userDataPath，让 logger.js 使用软件所在目录
@@ -1304,11 +1317,19 @@ app.whenReady().then(async () => {
     await dataAccess.init(dataDir);
     logger.info('数据库已初始化', { dataDir });
 
+    // 初始化更新服务
+    updateService = new UpdateService({
+        repo: 'panydom/time-clock',
+        checkInterval: 24 * 60 * 60 * 1000, // 24小时
+        autoDownload: false // 默认不自动下载
+    });
+    logger.info('更新服务已初始化');
+
     createWindow();
     // 启动时立即创建系统托盘图标
     createTray();
     // 启动时创建右下角浮层窗口
-    createOverlayWindow();
+
 
     // 每秒检查一次提醒
     logger.info('启动提醒检查定时器（1秒间隔）');
@@ -1338,11 +1359,134 @@ app.on('activate', () => {
     }
 });
 
+// ========== 更新系统 IPC 处理程序 ==========
+
+// 检查更新
+ipcMain.handle('check-for-updates', async (event, silent) => {
+    logger.info('收到渲染进程的check-for-updates请求', { silent });
+    
+    try {
+        if (!updateService) {
+            throw new Error('更新服务未初始化');
+        }
+        
+        
+
+        logger.info('开始调用updateService.checkForUpdates');
+        const updateInfo = await updateService.checkForUpdates(silent);
+        logger.info("IPC处理完成，准备返回给渲染进程", { hasResult: !!updateInfo })
+        
+        return updateInfo;
+
+
+    } catch (error) {
+        logger.error('检查更新失败', { error: error.message });
+        ipcLogger.error('check-for-updates', error);
+        throw error;
+    }
+});
+
+// 下载更新
+ipcMain.handle('download-update', async () => {
+    ipcLogger.incoming('download-update', null);
+    try {
+        if (!updateService) {
+            throw new Error('更新服务未初始化');
+        }
+        return await updateService.downloadUpdate();
+    } catch (error) {
+        logger.error('下载更新失败', { error: error.message });
+        ipcLogger.error('download-update', error);
+        throw error;
+    }
+});
+
+// 安装更新
+ipcMain.handle('install-update', async () => {
+    ipcLogger.incoming('install-update', null);
+    try {
+        if (!updateService) {
+            throw new Error('更新服务未初始化');
+        }
+        return await updateService.installUpdate();
+    } catch (error) {
+        logger.error('安装更新失败', { error: error.message });
+        ipcLogger.error('install-update', error);
+        throw error;
+    }
+});
+
+// 获取更新状态
+ipcMain.handle('get-update-status', () => {
+    ipcLogger.incoming('get-update-status', null);
+    try {
+        if (!updateService) {
+            throw new Error('更新服务未初始化');
+        }
+        return updateService.getStatus();
+    } catch (error) {
+        logger.error('获取更新状态失败', { error: error.message });
+        ipcLogger.error('get-update-status', error);
+        throw error;
+    }
+});
+
+// 检查是否有可用更新
+ipcMain.handle('has-available-update', () => {
+    ipcLogger.incoming('has-available-update', null);
+    try {
+        if (!updateService) {
+            return false;
+        }
+        return updateService.hasAvailableUpdate();
+    } catch (error) {
+        logger.error('检查可用更新失败', { error: error.message });
+        return false;
+    }
+});
+
+// 获取更新偏好设置
+ipcMain.handle('get-update-preferences', () => {
+    ipcLogger.incoming('get-update-preferences', null);
+    try {
+        if (!updateService) {
+            throw new Error('更新服务未初始化');
+        }
+        return updateService.userPreferences || {};
+    } catch (error) {
+        logger.error('获取更新偏好设置失败', { error: error.message });
+        ipcLogger.error('get-update-preferences', error);
+        throw error;
+    }
+});
+
+// 更新偏好设置
+ipcMain.handle('update-preferences', async (event, preferences) => {
+    ipcLogger.incoming('update-preferences', preferences);
+    try {
+        if (!updateService) {
+            throw new Error('更新服务未初始化');
+        }
+        updateService.setUserPreferences(preferences);
+        return { success: true };
+    } catch (error) {
+        logger.error('更新偏好设置失败', { error: error.message });
+        ipcLogger.error('update-preferences', error);
+        throw error;
+    }
+});
+
 // 退出前清理系统托盘和数据库连接
 app.on('before-quit', () => {
     destroyTray();
     destroyOverlayWindow();
     dataAccess.close();
+    // 销毁更新服务
+    if (updateService) {
+        updateService.destroy();
+        updateService = null;
+        logger.info('更新服务已销毁');
+    }
 });
 
 // 打开日志文件或日志目录

@@ -67,6 +67,8 @@ contextBridge.exposeInMainWorld('electron', {
     isDev: () => ipcRenderer.invoke('is-dev'),
     // 获取应用版本号
     getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+    // 检查是否有可用更新
+    hasAvailableUpdate: () => ipcRenderer.invoke('has-available-update'),
     // 定时动作：测试执行动作
     testAction: (action) => ipcRenderer.invoke('test-action', action),
     // 定时动作：打开文件选择对话框
@@ -75,4 +77,37 @@ contextBridge.exposeInMainWorld('electron', {
     getInstalledSoftware: () => ipcRenderer.invoke('get-installed-software'),
     // 切换开发者工具
     toggleDevTools: () => ipcRenderer.invoke('toggle-dev-tools'),
+    
+    // ========== 更新系统 IPC ==========
+    
+    // 检查更新
+    checkForUpdates: (silent) => ipcRenderer.invoke('check-for-updates', silent),
+    
+    // 下载更新
+    downloadUpdate: () => ipcRenderer.invoke('download-update'),
+    
+    // 安装更新
+    installUpdate: () => ipcRenderer.invoke('install-update'),
+    
+    // 获取更新状态
+    getUpdateStatus: () => ipcRenderer.invoke('get-update-status'),
+    
+    // 获取更新偏好设置
+    getUpdatePreferences: () => ipcRenderer.invoke('get-update-preferences'),
+    
+    // 更新偏好设置
+    updatePreferences: (prefs) => ipcRenderer.invoke('update-preferences', prefs),
+    
+    // 监听更新事件
+    on: (eventName, callback) => {
+        const validEvents = ['update-available', 'download-progress', 'download-complete', 'download-error'];
+        if (!validEvents.includes(eventName)) {
+            console.warn(`未知的事件类型: ${eventName}`);
+            return () => {};
+        }
+        
+        const handler = (_event, ...args) => callback(...args);
+        ipcRenderer.on(eventName, handler);
+        return () => ipcRenderer.removeListener(eventName, handler);
+    }
 });

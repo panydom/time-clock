@@ -99,6 +99,7 @@
     gap: 0;
     -webkit-app-region: no-drag;
     margin-right: -8px;
+    position: relative;
 }
 
 .title-bar-btn {
@@ -141,6 +142,103 @@
     color: #fff;
 }
 
+/* 更新检查按钮 */
+.title-bar-btn-update {
+    background: transparent;
+    position: relative;
+}
+
+.title-bar-btn-update:hover {
+    background: var(--color-blue-10);
+    color: var(--color-blue-6);
+}
+
+.title-bar-btn-update:active {
+    background: var(--color-blue-20);
+}
+
+/* 更新按钮旋转动画 */
+.title-bar-btn-update.updating svg {
+    animation: spin 1s linear infinite;
+}
+
+/* 有更新时的特殊样式 */
+.title-bar-btn-update.has-update {
+    color: #f59e0b;
+    background: rgba(245, 158, 11, 0.1);
+}
+
+.title-bar-btn-update.has-update:hover {
+    background: rgba(245, 158, 11, 0.2);
+    color: #d97706;
+}
+
+.title-bar-btn-update.has-update:active {
+    background: rgba(245, 158, 11, 0.3);
+}
+
+/* 更新指示器 */
+.update-indicator {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    background: #ef4444;
+    border-radius: 50%;
+    border: 2px solid var(--color-surface);
+    animation: pulse 2s infinite;
+}
+
+
+/* 版本更新提醒标签 */
+.version-update-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    font-size: 0.55rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: #dc2626; /* 红色背景 */
+    border-radius: 12px;
+    text-transform: uppercase;
+    cursor: pointer;
+    animation: pulse 2s infinite;
+    transition: all 0.2s ease;
+    -webkit-app-region: no-drag;
+    border: 1px solid #ef4444;
+    box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
+    letter-spacing: 0.5px;
+}
+
+.version-update-badge:hover {
+    background: #ef4444;
+    transform: scale(1.05);
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.5);
+}
+
+.version-update-badge:active {
+    transform: scale(0.95);
+    background: #b91c1c;
+    box-shadow: 0 1px 2px rgba(220, 38, 38, 0.2);
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.1);
+        opacity: 0.8;
+    }
+}
+
 /* 暗色主题适配 */
 @media (prefers-color-scheme: dark) {
     .title-bar {
@@ -152,10 +250,26 @@
         color: #f5f5f4;
     }
 
-    .title-bar-version {
-        background: #292524;
-        color: #a8a29e;
+.title-bar-version {
+    background: #292524;
+    color: #a8a29e;
+}
+
+/* 脉冲动画 */
+@keyframes pulse {
+    0% {
+        opacity: 1;
+        transform: scale(1);
     }
+    50% {
+        opacity: 0.8;
+        transform: scale(1.05);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
 
     .title-bar-btn {
         color: #a8a29e;

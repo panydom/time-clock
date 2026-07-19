@@ -1,0 +1,287 @@
+/**
+ * 更新相关样式
+ */
+
+/* 更新对话框样式 */
+.update-dialog {
+    max-width: 500px;
+}
+
+.update-dialog .arco-modal-header {
+    border-bottom: 1px solid var(--color-border-2);
+    padding: 16px 20px;
+}
+
+.update-dialog .arco-modal-body {
+    padding: 20px;
+}
+
+/* 更新进度条样式 */
+.update-progress {
+    margin: 16px 0;
+}
+
+.update-progress .arco-progress-line-text {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* 更新信息卡片样式 */
+.update-info-card {
+    background: var(--color-fill-2);
+    border-radius: 6px;
+    padding: 16px;
+    margin: 12px 0;
+}
+
+.update-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+}
+
+.update-info-label {
+    color: var(--color-text-3);
+    font-size: 14px;
+}
+
+.update-info-value {
+    color: var(--color-text-1);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* 版本号样式 */
+.version-tag {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.version-tag-major {
+    background: rgb(var(--red-6));
+    color: white;
+}
+
+.version-tag-minor {
+    background: rgb(var(--orange-6));
+    color: white;
+}
+
+.version-tag-patch {
+    background: rgb(var(--blue-6));
+    color: white;
+}
+
+/* 更新日志样式 */
+.update-changelog {
+    max-height: 200px;
+    overflow-y: auto;
+    background: var(--color-fill-2);
+    border-radius: 4px;
+    padding: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.update-changelog h1,
+.update-changelog h2,
+.update-changelog h3,
+.update-changelog h4,
+.update-changelog h5,
+.update-changelog h6 {
+    margin: 8px 0 4px 0;
+    font-weight: 600;
+}
+
+.update-changelog h1 { font-size: 18px; }
+.update-changelog h2 { font-size: 16px; }
+.update-changelog h3 { font-size: 15px; }
+.update-changelog h4,
+.update-changelog h5,
+.update-changelog h6 { font-size: 14px; }
+
+.update-changelog ul,
+.update-changelog ol {
+    margin: 8px 0;
+    padding-left: 20px;
+}
+
+.update-changelog li {
+    margin: 2px 0;
+}
+
+.update-changelog p {
+    margin: 6px 0;
+}
+
+/* 下载进度动画 */
+.download-animation {
+    animation: download-pulse 2s ease-in-out infinite;
+}
+
+@keyframes download-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.6;
+    }
+}
+
+/* 安装旋转动画 */
+.install-spinning {
+    animation: install-spin 1s linear infinite;
+}
+
+@keyframes install-spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* 更新设置页面样式 */
+.update-settings {
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.update-settings-card {
+    margin-bottom: 20px;
+    border-radius: 8px;
+}
+
+.update-settings-card .arco-card-header {
+    border-bottom: 1px solid var(--color-border-2);
+    padding: 16px 20px;
+}
+
+.update-settings-card .arco-card-body {
+    padding: 20px;
+}
+
+/* 设置项样式 */
+.setting-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--color-border-1);
+}
+
+.setting-item:last-child {
+    border-bottom: none;
+}
+
+.setting-item-label {
+    flex: 1;
+    margin-right: 16px;
+}
+
+.setting-item-description {
+    color: var(--color-text-3);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+/* 检查时间显示 */
+.last-check-time {
+    color: var(--color-text-3);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+/* 状态指示器 */
+.status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.status-indicator.success {
+    background: rgb(var(--green-1));
+    color: rgb(var(--green-6));
+}
+
+.status-indicator.warning {
+    background: rgb(var(--orange-1));
+    color: rgb(var(--orange-6));
+}
+
+.status-indicator.error {
+    background: rgb(var(--red-1));
+    color: rgb(var(--red-6));
+}
+
+.status-indicator.info {
+    background: rgb(var(--blue-1));
+    color: rgb(var(--blue-6));
+}
+
+/* 更新通知样式 */
+.update-notification {
+    border-left: 4px solid rgb(var(--blue-6));
+    background: var(--color-bg-2);
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin: 8px 0;
+}
+
+.update-notification.major {
+    border-left-color: rgb(var(--red-6));
+}
+
+.update-notification.minor {
+    border-left-color: rgb(var(--orange-6));
+}
+
+.update-notification.patch {
+    border-left-color: rgb(var(--blue-6));
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .update-dialog {
+        max-width: 95vw;
+        margin: 10px;
+    }
+    
+    .update-settings {
+        padding: 16px;
+    }
+    
+    .setting-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    
+    .setting-item-label {
+        margin-right: 0;
+    }
+}
+
+/* 暗色主题适配 */
+[data-theme='dark'] .update-info-card {
+    background: var(--color-fill-3);
+}
+
+[data-theme='dark'] .update-changelog {
+    background: var(--color-fill-3);
+}
+
+[data-theme='dark'] .update-notification {
+    background: var(--color-bg-3);
+}

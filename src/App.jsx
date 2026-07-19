@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Modal, Radio } from '@arco-design/web-react';
 import { TodoForm } from './components/TodoForm';
 import { TodoList } from './components/TodoList';
-import { TitleBar } from './components/TitleBar';
+import TitleBar from './components/TitleBar';
 import { ShortcutsHint } from './components/ShortcutsHint';
 import { useTodos } from './hooks/useTodos.mjs';
 import './App.css';

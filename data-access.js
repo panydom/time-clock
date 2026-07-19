@@ -144,6 +144,106 @@ class DataAccess {
         return rows.map(row => this.rowToTodo(row));
     }
 
+    // ========== 偏好设置操作 ==========
+    
+    // 获取偏好设置
+    async getPreference(key) {
+        if (!this.db) {
+            throw new Error('数据库未初始化，请先调用 init()');
+        }
+        
+        try {
+            let stmt = this.db.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='preferences'`);
+            const tableExists = stmt.step();
+            stmt.free();
+            
+            if (!tableExists) {
+                return null;
+            }
+            
+            stmt = this.db.prepare(`SELECT value FROM preferences WHERE key = ?`);
+            stmt.bind([key]);
+            
+            let result = null;
+            if (stmt.step()) {
+                const row = stmt.getAsObject();
+                try {
+                    result = JSON.parse(row.value);
+                } catch (e) {
+                    result = row.value;
+                }
+            }
+            stmt.free();
+            return result;
+        } catch (error) {
+            console.error(`获取偏好设置失败 [${key}]:`, error.message);
+            return null;
+        }
+    }
+
+    // 更新偏好设置
+    async updatePreference(key, value) {
+        if (!this.db) {
+            throw new Error('数据库未初始化，请先调用 init()');
+        }
+        
+        try {
+            // 确保表存在
+            let stmt = this.db.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='preferences'`);
+            const tableExists = stmt.step();
+            stmt.free();
+            
+            if (!tableExists) {
+                stmt = this.db.prepare(`
+                    CREATE TABLE preferences (
+                        key TEXT PRIMARY KEY,
+                        value TEXT,
+                        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )
+                `);
+                stmt.step();
+                stmt.free();
+            }
+            
+            // 序列化值
+            const serializedValue = typeof value === 'string' ? value : JSON.stringify(value);
+            
+            // 插入或更新
+            stmt = this.db.prepare(`
+                INSERT OR REPLACE INTO preferences (key, value, updated_at)
+                VALUES (?, ?, CURRENT_TIMESTAMP)
+            `);
+            stmt.bind([key, serializedValue]);
+            stmt.step();
+            stmt.free();
+            
+            return value;
+        } catch (error) {
+            console.error(`更新偏好设置失败 [${key}]:`, error.message);
+            throw error;
+        }
+    }
+
+    // 删除偏好设置
+    async deletePreference(key) {
+        if (!this.db) {
+            throw new Error('数据库未初始化，请先调用 init()');
+        }
+        
+        try {
+            const stmt = this.db.prepare(`DELETE FROM preferences WHERE key = ?`);
+            stmt.bind([key]);
+            stmt.step();
+            const changes = this.db.getChanges();
+            stmt.free();
+            return changes > 0;
+        } catch (error) {
+            console.error(`删除偏好设置失败 [${key}]:`, error.message);
+            throw error;
+        }
+    }
+
     // 根据ID获取待办事项
     getTodoById(id) {
         const stmt = this.db.prepare('SELECT * FROM todos WHERE id = ?');
