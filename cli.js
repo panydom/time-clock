@@ -60,6 +60,15 @@ program.command('list')
                 const repeatStr = todo.repeat ? ` 🔁 ${todo.repeat}` : '';
                 console.log(`   提醒: ${timeStr}${repeatStr}`);
             }
+            if (todo.action) {
+                try {
+                    const a = typeof todo.action === 'string' ? JSON.parse(todo.action) : todo.action;
+                    const labels = { open: '打开', command: '命令', close: '关闭' };
+                    console.log(`   动作: ${labels[a.type] || a.type} → ${a.target}`);
+                } catch {
+                    console.log(`   动作: 已配置（解析失败）`);
+                }
+            }
         });
         console.log('─'.repeat(60));
         console.log(`总计: ${filtered.length} 个待办事项\n`);
