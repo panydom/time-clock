@@ -123,12 +123,36 @@ class UpdateService {
             
             this.updateInfo = updateInfo;
             this.isUpdateAvailable = true;
-            
-            logger.info('发现新版本', { 
-                current: currentVersion, 
+
+            logger.info('发现新版本', {
+                current: currentVersion,
                 latest: latestVersion,
                 updateType: updateInfo.updateType
             });
+
+            // 校验是否已下载过该版本的安装包（支持应用重启后恢复"下载完成"状态）
+            const downloadDir = path.join(app.getPath('temp'), 'time-clock-updates');
+            const fileName = `TimeClock-Setup-${updateInfo.version}.exe`;
+            const downloadedFilePath = path.join(downloadDir, fileName);
+            logger.info("下载完成没有", {is: fs.existsSync(downloadedFilePath), downloadedFilePath})
+            if (fs.existsSync(downloadedFilePath)) {
+                try {
+                    const stats = fs.statSync(downloadedFilePath);
+                    // 校验文件大小匹配，避免残留的不完整文件被误判为已下载完成
+                    if (updateInfo.downloadSize && stats.size === updateInfo.downloadSize) {
+                        updateInfo.downloadComplete = true;
+                        updateInfo.downloadedFile = downloadedFilePath;
+                        logger.info('检测到已下载的更新包', { filePath: downloadedFilePath, size: stats.size });
+                    } else {
+                        logger.warn('已下载的更新包大小不匹配，可能不完整', {
+                            expected: updateInfo.downloadSize,
+                            actual: stats.size
+                        });
+                    }
+                } catch (err) {
+                    logger.warn('检查已下载文件失败', { filePath: downloadedFilePath, error: err.message });
+                }
+            }
 
             // 通知渲染进程
             this.notifyUpdateAvailable(updateInfo);
@@ -170,6 +194,12 @@ class UpdateService {
         if (this.isDownloading) {
             logger.info('更新正在下载中');
             return false;
+        }
+
+        // 如果已经下载完成（如应用重启后检测到已下载文件），直接返回，不重复下载
+        if (this.updateInfo.downloadComplete && this.updateInfo.downloadedFile) {
+            logger.info('更新已下载完成，跳过重复下载', { filePath: this.updateInfo.downloadedFile });
+            return true;
         }
 
         if (!this.updateInfo.downloadUrl) {
