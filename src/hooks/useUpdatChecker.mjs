@@ -69,11 +69,25 @@ export const useUpdateChecker = () => {
         }
     }, []);
 
+    // 手动设置更新信息的函数（用于下载完成时的状态更新）
+    const setUpdateInfoExternal = useCallback((updater) => {
+        setUpdateInfo(prev => {
+            const newInfo = typeof updater === 'function' ? updater(prev) : updater;
+            console.log('手动设置updateInfo:', newInfo);
+            // 同时更新hasUpdate状态
+            if (newInfo) {
+                setHasUpdate(true);
+            }
+            return newInfo;
+        });
+    }, []);
+
     return {
         isChecking,
         hasUpdate,
         updateInfo,
         error,
-        checkForUpdates
+        checkForUpdates,
+        setUpdateInfo: setUpdateInfoExternal
     };
 };

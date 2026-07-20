@@ -55,7 +55,7 @@ const [downloadProgress, setDownloadProgress] = useState({});
 const [isBackgroundDownloading, setIsBackgroundDownloading] = useState(false);
     
     // 使用新的更新检查 hook
-    const { isChecking: isCheckingUpdate, hasUpdate, updateInfo, error, checkForUpdates } = useUpdateChecker();
+    const { isChecking: isCheckingUpdate, hasUpdate, updateInfo, error, checkForUpdates, setUpdateInfo } = useUpdateChecker();
 
     // 获取应用版本信息
     useEffect(() => {
@@ -102,11 +102,24 @@ const [isBackgroundDownloading, setIsBackgroundDownloading] = useState(false);
         });
 
         // 监听下载完成
-        const unsubscribeComplete = window.electron?.on('download-complete', () => {
-            console.log('下载完成');
+        const unsubscribeComplete = window.electron?.on('download-complete', (updateInfo) => {
+            console.log('下载完成', updateInfo);
             setIsDownloading(false);
             setIsBackgroundDownloading(false);
-            setDownloadProgress({});
+            // 更新 updateInfo，设置 downloadComplete 标志
+            if (updateInfo) {
+                setUpdateInfo(prev => ({
+                    ...prev,
+                    downloadComplete: true,
+                    downloadedFile: updateInfo.downloadedFile
+                }));
+            }
+            // 保持下载进度为100%，但可以清除速度等信息
+            setDownloadProgress(prev => ({
+                ...prev,
+                progress: 100,
+                speed: 0
+            }));
         });
 
         // 监听下载错误
@@ -114,7 +127,11 @@ const [isBackgroundDownloading, setIsBackgroundDownloading] = useState(false);
             console.error('下载错误:', error);
             setIsDownloading(false);
             setIsBackgroundDownloading(false);
-            setDownloadProgress({});
+            // 保持当前的下载进度，但重置速度
+            setDownloadProgress(prev => ({
+                ...prev,
+                speed: 0
+            }));
         });
 
         // 清理函数
@@ -126,7 +143,7 @@ const [isBackgroundDownloading, setIsBackgroundDownloading] = useState(false);
     }, []);
 
     // 打开更新对话框
-    const handleOpenUpdateDialog = () => {
+    const handleOpenUpdateDialog = async () => {
         setShowUpdateDialog(true);
     };
 
@@ -212,10 +229,7 @@ const handleCheckUpdate = async () => {
                         {appVersion && (
                             <>
                                 <span className="title-bar-version">v{appVersion}</span>
-                                {hasUpdate && <span className="version-update-badge" onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleOpenUpdateDialog();
-                                    }}>new</span>}
+                                {hasUpdate && <span className="version-update-badge">new</span>}
                             </>
                         )}
                     </span>
