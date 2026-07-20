@@ -15,6 +15,7 @@ function UpdateDialog({
     onCancelDownload
 }) {
     const [status, setStatus] = useState('checking'); // checking, available, downloading, downloaded, installing
+    const [isStartingDownload, setIsStartingDownload] = useState(false);
 
     useEffect(() => {
         if (updateInfo && updateInfo.downloadComplete) {
@@ -25,6 +26,10 @@ function UpdateDialog({
             setStatus('available');
         } else {
             setStatus('checking');
+        }
+        // 弹窗可见且处于 available 状态时，重置下载启动状态
+        if (updateInfo && !isDownloading) {
+            setIsStartingDownload(false);
         }
     }, [updateInfo, isDownloading]);
 
@@ -54,9 +59,14 @@ function UpdateDialog({
         }
     };
 
-    const handleDownload = () => {
-        if (onDownload) {
-            onDownload();
+    const handleDownload = async () => {
+        setIsStartingDownload(true);
+        try {
+            if (onDownload) {
+                await onDownload();
+            }
+        } finally {
+            setIsStartingDownload(false);
         }
     };
 
@@ -171,6 +181,8 @@ function UpdateDialog({
                                     type="primary" 
                                     icon={<IconDownload />}
                                     onClick={handleDownload}
+                                    loading={isStartingDownload}
+                                    disabled={isStartingDownload}
                                 >
                                     立即下载
                                 </Button>

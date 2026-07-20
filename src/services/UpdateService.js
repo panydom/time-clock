@@ -9,7 +9,7 @@ const { app } = require('electron');
 const { logger } = require('../../logger');
 const GitHubApi = require('../utils/githubApi');
 const { hasUpdate, getUpdateType, compareVersions } = require('../utils/version');
-const DownloadManager = require('./DownloadManager');
+const DownloadManager = require('./DownloadManager.js');
 
 class UpdateService {
     constructor(options = {}) {
@@ -19,7 +19,9 @@ class UpdateService {
         this.userPreferences = options.userPreferences || {};
         
         this.githubApi = new GitHubApi(this.repo);
-        this.downloadManager = new DownloadManager();
+        this.downloadManager = new DownloadManager({
+            timeout:60 * 1000
+        });
         this.updateChecker = null;
         this.isChecking = false;
         this.lastCheckTime = null;
@@ -344,7 +346,7 @@ class UpdateService {
         
         windows.forEach(window => {
             if (!window.isDestroyed()) {
-                window.webContents.send('download-progress', { progress });
+                window.webContents.send('download-progress', progress);
             }
         });
     }

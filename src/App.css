@@ -323,6 +323,10 @@
     background: linear-gradient(135deg, var(--color-danger), #dc2626);
 }
 
+.toast-success {
+    background: linear-gradient(135deg, var(--color-success), #059669);
+}
+
 .toast-info {
     background: linear-gradient(135deg, var(--color-accent), #2563eb);
 }

@@ -432,11 +432,11 @@ async function checkReminders() {
     const now = new Date();
     const todos = dataAccess.getTodos();
     
-    logger.debug('开始检查提醒', {
-        timestamp: now.toISOString(),
-        totalTodos: todos.length,
-        activeTimers: Object.keys(reminderTimers).length
-    });
+    // logger.debug('开始检查提醒', {
+    //     timestamp: now.toISOString(),
+    //     totalTodos: todos.length,
+    //     activeTimers: Object.keys(reminderTimers).length
+    // });
 
     todos.forEach(todo => {
         if (todo.completed || !todo.reminderTime) return;

@@ -45,11 +45,13 @@ const CloseIcon = () => (
     </svg>
 );
 
-const TitleBar = () => {
-    const [showUpdateDialog, setShowUpdateDialog] = useState(false);
-    const [appVersion, setAppVersion] = useState('');
-    const [isMaximized, setIsMaximized] = useState(false);
-    const [isDevMode, setIsDevMode] = useState(false);
+const TitleBar = ({ showToast }) => {
+const [showUpdateDialog, setShowUpdateDialog] = useState(false);
+const [appVersion, setAppVersion] = useState('');
+const [isMaximized, setIsMaximized] = useState(false);
+const [isDevMode, setIsDevMode] = useState(false);
+const [isDownloading, setIsDownloading] = useState(false);
+const [downloadProgress, setDownloadProgress] = useState({});
     
     // 使用新的更新检查 hook
     const { isChecking: isCheckingUpdate, hasUpdate, updateInfo, error, checkForUpdates } = useUpdateChecker();
@@ -87,6 +89,37 @@ const TitleBar = () => {
     useEffect(() => {
         console.log('hasUpdate 状态更新:', hasUpdate, 'updateInfo:', updateInfo);
     }, [hasUpdate, updateInfo]);
+
+    // 组件挂载时设置监听器
+    useEffect(() => {
+        // 监听下载进度
+        const unsubscribeProgress = window.electron?.on('download-progress', (progress) => {
+            console.log('下载进度:', progress);
+            setDownloadProgress(progress);
+            setIsDownloading(true);
+        });
+
+        // 监听下载完成
+        const unsubscribeComplete = window.electron?.on('download-complete', () => {
+            console.log('下载完成');
+            setIsDownloading(false);
+            setDownloadProgress({});
+        });
+
+        // 监听下载错误
+        const unsubscribeError = window.electron?.on('download-error', (error) => {
+            console.error('下载错误:', error);
+            setIsDownloading(false);
+            setDownloadProgress({});
+        });
+
+        // 清理函数
+        return () => {
+            unsubscribeProgress?.();
+            unsubscribeComplete?.();
+            unsubscribeError?.();
+        };
+    }, []);
 
     // 打开更新对话框
     const handleOpenUpdateDialog = () => {
@@ -127,7 +160,7 @@ const handleCheckUpdate = async () => {
         }
     } catch (err) {
         console.error('手动检查更新失败:', err);
-        alert(`检查更新失败: ${err.message || '未知错误'}`);
+        showToast?.({ type: 'error', message: `检查更新失败: ${err.message || '未知错误'}` });
     }
 };
 
@@ -219,19 +252,37 @@ const handleCheckUpdate = async () => {
                 visible={showUpdateDialog} 
                 onClose={handleCloseUpdateDialog}
                 updateInfo={updateInfo}
-                downloadProgress={0}
-                isDownloading={false}
-                onDownload={() => {
-                    console.log('开始下载更新');
-                    // 这里可以调用下载逻辑
+                downloadProgress={downloadProgress}
+                isDownloading={isDownloading}
+                onDownload={async () => {
+                    try {
+                        console.log('开始下载更新');
+                        const result = await window.electron?.downloadUpdate();
+                        console.log('下载更新结果:', result);
+                    } catch (error) {
+                        console.error('下载更新失败:', error);
+                        showToast?.({ type: 'error', message: `下载失败: ${error.message || '未知错误'}` });
+                        setIsDownloading(false);
+                        setDownloadProgress({});
+                    }
                 }}
-                onInstall={() => {
-                    console.log('开始安装更新');
-                    // 这里可以调用安装逻辑
+                onInstall={async () => {
+                    try {
+                        console.log('开始安装更新');
+                        const result = await window.electron?.installUpdate();
+                        console.log('安装更新结果:', result);
+                        showToast?.({ type: 'success', message: '更新安装成功，应用将重启' });
+                        handleCloseUpdateDialog();
+                    } catch (error) {
+                        console.error('安装更新失败:', error);
+                        showToast?.({ type: 'error', message: `安装失败: ${error.message || '未知错误'}` });
+                    }
                 }}
                 onCancelDownload={() => {
                     console.log('取消下载');
-                    // 这里可以调用取消下载逻辑
+                    // 这里可以扩展取消下载的逻辑
+                    setIsDownloading(false);
+                    setDownloadProgress({});
                 }}
             />
         </>
