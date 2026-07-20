@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.13](https://pany.github.com/panydom/time-clock/compare/v0.0.12...v0.0.13) (2026-07-20)
+
+
+### Features
+
+* 简约窗口位置持久化 ([cd1d513](https://pany.github.com/panydom/time-clock/commit/cd1d51335eb12c3785faa3e566aa93181e09c8b6))
+
 ### [0.0.12](https://pany.github.com/panydom/time-clock/compare/v0.0.10...v0.0.12) (2026-07-20)
 
 
