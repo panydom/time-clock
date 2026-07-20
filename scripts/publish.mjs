@@ -47,8 +47,8 @@ const assets = [exePath];
 if (existsSync(blockmapPath)) assets.push(blockmapPath);
 
 function run(file, args) {
-    console.log(`$ ${file} ${args.join(' ')}`);
-    const r = spawnSync(file, args, { stdio: 'inherit', shell: true });
+    console.log(`$ ${file} ${args.map(a => a.includes(' ') ? `"${a}"` : a).join(' ')}`);
+    const r = spawnSync(file, args, { stdio: 'inherit', shell: false });
     if (r.status !== 0) throw new Error(`${file} 退出码 ${r.status}`);
     return r;
 }
@@ -68,7 +68,7 @@ try {
 // ──────────────────────────────────────────────
 let exists = false;
 try {
-    spawnSync('gh', ['release', 'view', tag, '--repo', REPO], { stdio: 'ignore', shell: true });
+    run('gh', ['release', 'view', tag, '--repo', REPO]);
     exists = true;
 } catch {
     exists = false;
