@@ -102,6 +102,39 @@
     position: relative;
 }
 
+/* 下载进度指示器 */
+.download-progress-indicator {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    height: 32px;
+    background: rgba(22, 93, 255, 0.1);
+    border-radius: 16px;
+    margin-right: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid rgba(22, 93, 255, 0.2);
+}
+
+.download-progress-indicator:hover {
+    background: rgba(22, 93, 255, 0.15);
+    transform: translateY(-0.5px);
+    box-shadow: 0 2px 8px rgba(22, 93, 255, 0.2);
+}
+
+.download-progress-indicator:active {
+    transform: translateY(0);
+    box-shadow: none;
+}
+
+.download-progress-text {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #165dff;
+    white-space: nowrap;
+    letter-spacing: -0.01em;
+}
+
 .title-bar-btn {
     display: flex;
     align-items: center;
@@ -283,5 +316,20 @@
     .title-bar-btn-close:hover {
         background: #e81123;
         color: #fff;
+    }
+
+    /* 暗色模式下载进度指示器 */
+    .download-progress-indicator {
+        background: rgba(64, 145, 255, 0.15);
+        border-color: rgba(64, 145, 255, 0.3);
+    }
+
+    .download-progress-indicator:hover {
+        background: rgba(64, 145, 255, 0.2);
+        box-shadow: 0 2px 8px rgba(64, 145, 255, 0.3);
+    }
+
+    .download-progress-text {
+        color: #4091ff;
     }
 }

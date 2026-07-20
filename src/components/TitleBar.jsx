@@ -46,12 +46,13 @@ const CloseIcon = () => (
 );
 
 const TitleBar = ({ showToast }) => {
-const [showUpdateDialog, setShowUpdateDialog] = useState(false);
+    const [showUpdateDialog, setShowUpdateDialog] = useState(false);
 const [appVersion, setAppVersion] = useState('');
 const [isMaximized, setIsMaximized] = useState(false);
 const [isDevMode, setIsDevMode] = useState(false);
 const [isDownloading, setIsDownloading] = useState(false);
 const [downloadProgress, setDownloadProgress] = useState({});
+const [isBackgroundDownloading, setIsBackgroundDownloading] = useState(false);
     
     // 使用新的更新检查 hook
     const { isChecking: isCheckingUpdate, hasUpdate, updateInfo, error, checkForUpdates } = useUpdateChecker();
@@ -97,12 +98,14 @@ const [downloadProgress, setDownloadProgress] = useState({});
             console.log('下载进度:', progress);
             setDownloadProgress(progress);
             setIsDownloading(true);
+            setIsBackgroundDownloading(true);
         });
 
         // 监听下载完成
         const unsubscribeComplete = window.electron?.on('download-complete', () => {
             console.log('下载完成');
             setIsDownloading(false);
+            setIsBackgroundDownloading(false);
             setDownloadProgress({});
         });
 
@@ -110,6 +113,7 @@ const [downloadProgress, setDownloadProgress] = useState({});
         const unsubscribeError = window.electron?.on('download-error', (error) => {
             console.error('下载错误:', error);
             setIsDownloading(false);
+            setIsBackgroundDownloading(false);
             setDownloadProgress({});
         });
 
@@ -148,7 +152,16 @@ const [downloadProgress, setDownloadProgress] = useState({});
         window.electron?.close();
     };
 
-// 处理检查更新
+    // 格式化文件大小
+    const formatFileSize = (bytes) => {
+        if (bytes === 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        const exp = Math.floor(Math.log(bytes) / Math.log(1024));
+        const size = bytes / Math.pow(1024, exp);
+        return `${size.toFixed(1)} ${units[exp]}`;
+    };
+
+    // 处理检查更新
 const handleCheckUpdate = async () => {
     try {
         const result = await checkForUpdates(false);
@@ -212,6 +225,21 @@ const handleCheckUpdate = async () => {
                 <div className="title-bar-center" />
 
                 <div className="title-bar-controls">
+                    {/* 下载进度指示器 */}
+                    {isBackgroundDownloading && downloadProgress.progress > 0 && (
+                        <div 
+                            className="download-progress-indicator"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenUpdateDialog();
+                            }}
+                            title={`下载进度: ${Math.round(downloadProgress.progress)}% | 速度: ${formatFileSize(downloadProgress.speed || 0)}/s | 点击查看详情`}
+                        >
+                            <span className="download-progress-text">
+                                {formatFileSize(downloadProgress.speed || 0)}/s | {Math.round(downloadProgress.progress)}%
+                            </span>
+                        </div>
+                    )}
                     <button
                         className={`title-bar-btn title-bar-btn-update ${
                             isCheckingUpdate ? 'updating' : ''

@@ -222,6 +222,15 @@ function UpdateDialog({
 
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                             <Button 
+                                icon={<IconRefresh />}
+                                onClick={() => {
+                                    // 后台下载，关闭弹窗但保持下载
+                                    if (onClose) onClose();
+                                }}
+                            >
+                                后台下载
+                            </Button>
+                            <Button 
                                 status="danger" 
                                 icon={<IconClose />}
                                 onClick={handleCancelDownload}
