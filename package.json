@@ -35,7 +35,9 @@
             "preload.js",
             "registry.js",
             "package.json",
-            "public/**/*"
+            "public/**/*",
+            "src/services/**/*",
+            "src/utils/**/*"
         ],
         "directories": {
             "output": "dist"
@@ -56,6 +58,7 @@
             "include": "build/installer.nsh"
         },
         "win": {
+            "artifactName": "${productName}-Setup-${version}.${ext}",
             "target": [
                 {
                     "target": "nsis",

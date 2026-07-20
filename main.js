@@ -343,7 +343,32 @@ function destroyOverlayWindow() {
 }
 
 // ========== 简约窗口（Compact Window） ==========
-function createCompactWindow() {
+
+// 简约窗口位置持久化（每次移动后自动保存，重启后恢复）
+let compactWindowSaveTimer = null;
+const COMPACT_POSITION_KEY = 'compact-window-position';
+
+async function saveCompactWindowPosition(x, y) {
+    try {
+        await dataAccess.updatePreference(COMPACT_POSITION_KEY, { x, y });
+    } catch (err) {
+        logger.error('保存简约窗口位置失败', { error: err.message });
+    }
+}
+
+async function getSavedCompactWindowPosition() {
+    try {
+        const pos = await dataAccess.getPreference(COMPACT_POSITION_KEY);
+        if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
+            return pos;
+        }
+    } catch (err) {
+        logger.debug('读取简约窗口位置失败', { error: err.message });
+    }
+    return null;
+}
+
+async function createCompactWindow() {
     if (compactWindow && !compactWindow.isDestroyed()) {
         compactWindow.show();
         compactWindow.focus();
@@ -354,7 +379,9 @@ function createCompactWindow() {
     const compactPath = path.join(__dirname, 'public/compact.html');
     logger.info('创建简约窗口', { compactPath, exists: fs.existsSync(compactPath) });
 
-    compactWindow = new BrowserWindow({
+    // 恢复上次保存的位置
+    const savedPos = await getSavedCompactWindowPosition();
+    const windowOptions = {
         width: 380,
         height: 520,
         minWidth: 300,
@@ -371,7 +398,15 @@ function createCompactWindow() {
             nodeIntegration: false,
             contextIsolation: true,
         },
-    });
+    };
+
+    if (savedPos) {
+        windowOptions.x = savedPos.x;
+        windowOptions.y = savedPos.y;
+        logger.info('恢复简约窗口位置', { x: savedPos.x, y: savedPos.y });
+    }
+
+    compactWindow = new BrowserWindow(windowOptions);
 
     // 加载简约窗口 HTML
     compactWindow.loadFile(compactPath);
@@ -394,6 +429,17 @@ function createCompactWindow() {
         compactWindow.focus();
         updateTrayMenu();
         logger.info('简约窗口已显示');
+    });
+
+    // 监听窗口移动事件，自动保存位置（防抖 500ms）
+    compactWindow.on('move', () => {
+        if (compactWindowSaveTimer) clearTimeout(compactWindowSaveTimer);
+        compactWindowSaveTimer = setTimeout(() => {
+            if (compactWindow && !compactWindow.isDestroyed()) {
+                const [x, y] = compactWindow.getPosition();
+                saveCompactWindowPosition(x, y);
+            }
+        }, 500);
     });
 
     // 拦截关闭事件，改为隐藏（复用窗口，避免反复创建）
@@ -1329,7 +1375,7 @@ app.whenReady().then(async () => {
     // 启动时立即创建系统托盘图标
     createTray();
     // 启动时创建右下角浮层窗口
-
+    createOverlayWindow();
 
     // 每秒检查一次提醒
     logger.info('启动提醒检查定时器（1秒间隔）');

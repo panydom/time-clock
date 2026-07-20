@@ -218,6 +218,7 @@ class DataAccess {
             stmt.step();
             stmt.free();
             
+            this.save();
             return value;
         } catch (error) {
             console.error(`更新偏好设置失败 [${key}]:`, error.message);
@@ -237,6 +238,7 @@ class DataAccess {
             stmt.step();
             const changes = this.db.getChanges();
             stmt.free();
+            this.save();
             return changes > 0;
         } catch (error) {
             console.error(`删除偏好设置失败 [${key}]:`, error.message);

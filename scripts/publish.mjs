@@ -6,7 +6,7 @@
  *
  * 标准发布流程：
  *   1. npm run version   → standard-version 升级版本号 + commit + 打本地 tag
- *   2. npm run build:win → 构建并打包为 dist/TimeClock Setup x.y.z.exe
+ *   2. npm run build:win → 构建并打包为 dist/TimeClock-Setup-x.y.z.exe
  *   3. npm run publish   → 本脚本：推送 tag + 创建/更新 GitHub Release
  *
  * 设计要点：
@@ -34,8 +34,8 @@ const tag = `v${version}`;
 // ──────────────────────────────────────────────
 // 2. 确认构建产物存在
 // ──────────────────────────────────────────────
-const exePath = join(ROOT, `dist/TimeClock Setup ${version}.exe`);
-const blockmapPath = join(ROOT, `dist/TimeClock Setup ${version}.exe.blockmap`);
+const exePath = join(ROOT, `dist/TimeClock-Setup-${version}.exe`);
+const blockmapPath = join(ROOT, `dist/TimeClock-Setup-${version}.exe.blockmap`);
 
 if (!existsSync(exePath)) {
     console.error(`[ERROR] 找不到安装包: ${exePath}`);
