@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('electron', {
     // 窗口控制
     minimize: () => ipcRenderer.send('window-minimize'),
     maximize: () => ipcRenderer.send('window-maximize'),
+    toggleMaximize: () => ipcRenderer.send('window-maximize'),
     close: () => ipcRenderer.send('window-close'),
     closeApp: () => ipcRenderer.invoke('close-app'),
     minimizeToTray: () => ipcRenderer.invoke('minimize-to-tray'),
