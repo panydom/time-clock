@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.11](https://pany.github.com/panydom/time-clock/compare/v0.0.10...v0.0.11) (2026-07-20)
+
+
+### Features
+
+* 更新后安装 ([da3839e](https://pany.github.com/panydom/time-clock/commit/da3839eb0ec64c73557fe0a765392d2f62f3f208))
+* 后台下载 ([7d76a6e](https://pany.github.com/panydom/time-clock/commit/7d76a6e642ae14b0999c1af4c161b1d29c022630))
+* 获取软件更新 ([2fe8a15](https://pany.github.com/panydom/time-clock/commit/2fe8a15dcb66144d26f8b0a95dd83ecc075a88a7))
+* 支持检查是否已下载 ([1be4fcb](https://pany.github.com/panydom/time-clock/commit/1be4fcb54de0f45290f9f3d2ee96b1834dbc9b4e))
+* 支持下载更新 ([6df0fd8](https://pany.github.com/panydom/time-clock/commit/6df0fd854abc1ade3a63c26358814973d2b633b9))
+* auto release ([eecb73b](https://pany.github.com/panydom/time-clock/commit/eecb73b88a2d61add1ac3a3909e0714236e3f91a))
+
+
+### Bug Fixes
+
+* toggleMaximize方法丢失的问题 ([5c6c8a6](https://pany.github.com/panydom/time-clock/commit/5c6c8a6249665616ab59c118fea0543320c4c120))
+
 ### [0.0.10](///compare/v0.0.9...v0.0.10) (2026-07-19)
 
 
