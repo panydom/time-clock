@@ -187,6 +187,9 @@ const handleCheckUpdate = async () => {
         // 如果有更新，直接打开更新对话框
         if (result && result.isNewer) {
             setShowUpdateDialog(true);
+        } else {
+            // 没有新版本，提示用户
+            showToast?.({ type: 'info', message: '当前已是最新版本' });
         }
     } catch (err) {
         console.error('手动检查更新失败:', err);
