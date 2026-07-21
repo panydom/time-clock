@@ -256,6 +256,7 @@
    Action Buttons
    ============================================== */
 .pin-btn,
+.edit-btn,
 .delete-btn {
   background: none;
   border: none;
@@ -283,6 +284,21 @@
 }
 
 .pin-btn:active {
+  transform: scale(0.92);
+}
+
+.edit-btn {
+  opacity: 0.4;
+}
+
+.edit-btn:hover {
+  opacity: 1;
+  background: rgba(59, 130, 246, 0.08);
+  color: #3b82f6;
+  transform: scale(1.1);
+}
+
+.edit-btn:active {
   transform: scale(0.92);
 }
 
@@ -373,7 +389,8 @@
   pointer-events: none;
 }
 
-.todo-item.drag-overlay .delete-btn {
+.todo-item.drag-overlay .delete-btn,
+.todo-item.drag-overlay .edit-btn {
   display: none;
 }
 
@@ -400,6 +417,7 @@
   }
 
   .delete-btn,
+  .edit-btn,
   .pin-btn {
     align-self: flex-end;
   }

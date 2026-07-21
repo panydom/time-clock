@@ -14,6 +14,8 @@ function App() {
     const [todoToDelete, setTodoToDelete] = useState(null);
     const [clearAllModalVisible, setClearAllModalVisible] = useState(false);
     const [createModalVisible, setCreateModalVisible] = useState(false);
+    const [editModalVisible, setEditModalVisible] = useState(false);
+    const [editingTodo, setEditingTodo] = useState(null);
     const [closeConfirmVisible, setCloseConfirmVisible] = useState(false);
     const [filter, setFilter] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
@@ -185,6 +187,53 @@ const handleCancelCreate = () => {
             setCreateModalVisible(false);
         }
         return success;
+    };
+
+    const handleEditTodo = (todo) => {
+        setEditingTodo(todo);
+        setEditModalVisible(true);
+    };
+
+    const handleCancelEdit = () => {
+        setEditModalVisible(false);
+        setEditingTodo(null);
+    };
+
+    const handleUpdateFromModal = async (id, todoData) => {
+        try {
+            // 检查任务名称是否重复（不区分大小写），排除自身
+            const isDuplicate = todos.some(
+                t => t.id !== id &&
+                    t.title && typeof t.title === 'string' &&
+                    t.title.trim().toLowerCase() === todoData.title.trim().toLowerCase()
+            );
+            if (isDuplicate) {
+                setToast({ type: 'warning', message: '待办事项名称已存在，请使用其他名称' });
+                return false;
+            }
+
+            const result = await updateTodo(id, todoData);
+
+            if (!result) {
+                setToast({
+                    type: 'error',
+                    message: '保存修改失败，请稍后重试'
+                });
+                return false;
+            }
+
+            setToast({ type: 'success', message: '已保存修改' });
+            setEditModalVisible(false);
+            setEditingTodo(null);
+            return true;
+        } catch (error) {
+            console.error('保存修改出错:', error);
+            setToast({
+                type: 'error',
+                message: `保存失败：${error.message || '未知错误'}`
+            });
+            return false;
+        }
     };
 
     const handleToggleTodo = async (id, completed) => {
@@ -444,6 +493,7 @@ const handleCancelCreate = () => {
                                 onDelete={handleDeleteTodo}
                                 onToggle={handleToggleTodo}
                                 onTogglePin={handleTogglePin}
+                                onEdit={handleEditTodo}
                                 focusId={focusTodoId}
                                 onReorder={reorderTodos}
                             />
@@ -468,6 +518,27 @@ const handleCancelCreate = () => {
                     key={`todo-form-${createModalVisible}`}
                     onSubmit={handleCreateFromModal} 
                 />
+            </Modal>
+
+            {/* 编辑待办事项弹窗 */}
+            <Modal
+                title={<span style={{ fontSize: '1.05rem', fontWeight: 600 }}>编辑待办事项</span>}
+                visible={editModalVisible}
+                onCancel={handleCancelEdit}
+                footer={null}
+                width={520} maskClosable={false}
+                afterClose={() => {
+                    setEditModalVisible(false);
+                    setEditingTodo(null);
+                }}
+            >
+                {editingTodo && (
+                    <TodoForm
+                        key={`todo-form-edit-${editingTodo?.id}-${editModalVisible}`}
+                        initialTodo={editingTodo}
+                        onUpdate={handleUpdateFromModal}
+                    />
+                )}
             </Modal>
 
             <Modal

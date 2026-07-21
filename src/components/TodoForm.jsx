@@ -12,7 +12,8 @@ const ACTION_TYPES = [
     { value: 'close', label: '关闭进程', icon: '🛑' },
 ];
 
-export function TodoForm({ onSubmit, resetTrigger }) {
+export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
+    const isEdit = !!initialTodo;
     const [title, setTitle] = useState('');
     const [reminderTime, setReminderTime] = useState(null);
     const [repeat, setRepeat] = useState('none');
@@ -51,6 +52,37 @@ export function TodoForm({ onSubmit, resetTrigger }) {
             setLoading(false);
         }
     }, [resetTrigger]);
+
+    // 编辑模式：当 initialTodo 变化时填充表单
+    useEffect(() => {
+        if (!initialTodo) return;
+        setTitle(initialTodo.title || '');
+        setReminderTime(initialTodo.reminderTime ? new Date(initialTodo.reminderTime) : null);
+        setRepeat(initialTodo.repeat || 'none');
+        // 解析定时动作配置
+        if (initialTodo.action) {
+            try {
+                const action = typeof initialTodo.action === 'string'
+                    ? JSON.parse(initialTodo.action)
+                    : initialTodo.action;
+                if (action && action.type && action.target) {
+                    setActionEnabled(true);
+                    setActionType(action.type);
+                    setActionTarget(action.target);
+                } else {
+                    setActionEnabled(false);
+                }
+            } catch {
+                setActionEnabled(false);
+            }
+        } else {
+            setActionEnabled(false);
+            setActionType('open');
+            setActionTarget('');
+        }
+        setError(null);
+        setActionMessage(null);
+    }, [initialTodo]);
 
     const showActionMsg = (type, text) => {
         setActionMessage({ type, text });
@@ -138,13 +170,24 @@ export function TodoForm({ onSubmit, resetTrigger }) {
             // 构建动作配置
             const action = buildActionConfig();
 
-            // 仅当创建成功后才清除表单数据（失败时保留，如重名提示后用户可修改）
-            const success = await onSubmit({
+            const payload = {
                 title: title.trim(),
                 reminderTime: date,
                 repeat: repeat === 'none' ? null : repeat,
                 action,
-            });
+            };
+
+            if (isEdit && onUpdate) {
+                // 编辑模式：调用更新回调
+                const success = await onUpdate(initialTodo.id, payload);
+                if (!success) {
+                    setError('保存失败，请检查输入信息');
+                }
+                return success;
+            }
+
+            // 创建模式：仅当创建成功后才清除表单数据（失败时保留，如重名提示后用户可修改）
+            const success = await onSubmit(payload);
 
             if (success) {
                 setTitle('');
@@ -157,6 +200,7 @@ export function TodoForm({ onSubmit, resetTrigger }) {
                 // 父组件会处理具体的错误信息
                 setError('添加失败，请检查输入信息');
             }
+            return success;
         } catch (error) {
             console.error('表单提交出错:', error);
             setError(`提交失败: ${error.message || '未知错误'}`);
@@ -335,7 +379,7 @@ export function TodoForm({ onSubmit, resetTrigger }) {
                     loading={loading}
                     disabled={loading}
                 >
-                    {loading ? '添加中...' : '添加待办事项'}
+                    {loading ? (isEdit ? '保存中...' : '添加中...') : (isEdit ? '保存修改' : '添加待办事项')}
                 </Button>
             </Form>
 
