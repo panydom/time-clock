@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.14](https://pany.github.com/panydom/time-clock/compare/v0.0.13...v0.0.14) (2026-07-21)
+
+
+### Features
+
+* 编辑事项 ([5aca2d2](https://pany.github.com/panydom/time-clock/commit/5aca2d2f3757ac9de36a24e31ad203cc8037e698))
+* 更新cli中list子命令，添加action输出 ([70eeb94](https://pany.github.com/panydom/time-clock/commit/70eeb940b505ae338d82e71c6fdbe4267f03a7d5))
+* 自动提取发布内容 ([7ff1edb](https://pany.github.com/panydom/time-clock/commit/7ff1edb68f588035a8193775f4ccec8df0bb97f6))
+
+
+### Bug Fixes
+
+* 软件列表的报错 ([b34c198](https://pany.github.com/panydom/time-clock/commit/b34c1989ee00ec547180c835a5f8a64e95d53496))
+* 时间选择器颜色调整 ([7914c5f](https://pany.github.com/panydom/time-clock/commit/7914c5f417b92c2ec3b2af22679f214467fe6a40))
+* 事项动作支持选择所有类型的文件 ([e9aac9f](https://pany.github.com/panydom/time-clock/commit/e9aac9f22df983fd52f6b44146106ae653776fe5))
+* 修复推送的问题 ([e18996d](https://pany.github.com/panydom/time-clock/commit/e18996d910fd64174cf8845d9f90c6978856752b))
+* 修改单次提醒事项时间无法再次提醒的问题 ([341cf75](https://pany.github.com/panydom/time-clock/commit/341cf753e67c173aa0dffb339b66ae7a5c1997be))
+
 ### [0.0.13](https://pany.github.com/panydom/time-clock/compare/v0.0.12...v0.0.13) (2026-07-20)
 
 
