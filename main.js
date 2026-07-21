@@ -1657,7 +1657,7 @@ return $text}
 
 $results=@()
 
-# 1. App Paths - 可直接启动的程序
+# 1. App Paths - Directly launchable programs
 $appPaths='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths'
 if(Test-Path $appPaths){
 Get-ChildItem $appPaths|ForEach-Object{
@@ -1672,7 +1672,7 @@ $results+=@{Name=$fixedName;Path=$exePath;Source='AppPaths'}
 }
 }
 
-# 2. Uninstall注册表 - 系统级和用户级安装程序
+# 2. Uninstall registry - System and user installed programs
 $uninstallPaths=@(
 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
@@ -1696,7 +1696,7 @@ $results+=@{Name=$fixedName;Path=$exePath;Source='Uninstall'}
 }
 }}
 
-# 3. HKCU Uninstall - 用户级安装程序
+# 3. HKCU Uninstall - User-level installed programs
 $userUninstall='HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
 if(Test-Path $userUninstall){Get-ChildItem $userUninstall -ErrorAction SilentlyContinue|ForEach-Object{
 $displayName=$_.GetValue('DisplayName');if($displayName){
@@ -1717,7 +1717,7 @@ $results+=@{Name=$fixedName;Path=$exePath;Source='UserInstall'}
 }
 }
 
-# 去重 - 按Path去重，保留第一个出现的
+# Dedup - Deduplicate by Path, keep first occurrence
 $seen=@{}
 $uniqueResults=$results|Where-Object{
 if($seen[$_.Path]-eq $null){
@@ -1730,8 +1730,8 @@ return $false
 $json=$uniqueResults|Sort-Object Name|ConvertTo-Json -Compress
 [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($json))`;
         
-        // 写入临时文件
-        fs.writeFileSync(tempScriptPath, psScript, 'utf8');
+        // 写入临时文件 (带 UTF-8 BOM, 确保 PowerShell 在中文 Windows 上正确识别编码)
+        fs.writeFileSync(tempScriptPath, '\uFEFF' + psScript, 'utf8');
         
         const ps = execFile(
             'powershell.exe',
