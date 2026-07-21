@@ -36,6 +36,7 @@
             "registry.js",
             "package.json",
             "public/**/*",
+            "src/main/**/*",
             "src/services/**/*",
             "src/utils/**/*"
         ],
