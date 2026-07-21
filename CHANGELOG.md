@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.16](https://github.com/panydom/time-clock/compare/v0.0.15...v0.0.16) (2026-07-21)
+
+
+### Features
+
+* 没有新版本的提示 ([4773f8d](https://github.com/panydom/time-clock/commit/4773f8dd0c0233ca187c1d5481bf0c88ef6839d2))
+* 支持运行命令打开控制台 ([c627b42](https://github.com/panydom/time-clock/commit/c627b4233566f42412bc51975ded84189433e0f5))
+* 自动检查更新 ([4dacd76](https://github.com/panydom/time-clock/commit/4dacd760d575496dec752354f4bba2e892246a90))
+* main结构调整 ([cca5fc8](https://github.com/panydom/time-clock/commit/cca5fc8d58c89db1bfac3897e52ec596087a7ba5))
+
+
+### Bug Fixes
+
+* 隔离开发环境下cli的数据读取位置，保持与gui一致 ([da90162](https://github.com/panydom/time-clock/commit/da90162f704f513a273a93b0db32a06d39efe43c))
+* 写数据冲突的问题 ([530a5a1](https://github.com/panydom/time-clock/commit/530a5a147be4763120869bad6886ab3e1e840cd8))
+* 修复编辑事项时根据时间修改状态 ([6f80fb4](https://github.com/panydom/time-clock/commit/6f80fb49d2f9ebeb2ae34854fe0ab94f1651e71c))
+* toast的位置调整 ([4891459](https://github.com/panydom/time-clock/commit/4891459a24ff7e3b63a264aed0273bb6e75b2c13))
+
 ### [0.0.15](https://github.com/panydom/time-clock/compare/v0.0.14...v0.0.15) (2026-07-21)
 
 
