@@ -108,7 +108,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                 showActionMsg('warning', '文件选择功能仅适用于桌面应用');
                 return;
             }
-            const result = await window.electron.selectActionFile(actionType === 'open' ? 'exe' : 'all');
+            const result = await window.electron.selectActionFile();
             if (result && !result.canceled && result.filePath) {
                 setActionTarget(result.filePath);
             }

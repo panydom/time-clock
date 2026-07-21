@@ -1230,17 +1230,18 @@ ipcMain.handle('test-action', async (event, actionJson) => {
 });
 
 /**
- * 打开系统文件选择对话框，选择一个可执行文件或任意文件
+ * 打开系统文件选择对话框，选择任意文件（默认显示所有文件，也可筛选可执行文件）
  */
-ipcMain.handle('select-action-file', async (event, filterName) => {
+ipcMain.handle('select-action-file', async () => {
     try {
         const { dialog } = require('electron');
         const result = await dialog.showOpenDialog(mainWindow, {
             title: '选择要打开的文件',
             properties: ['openFile'],
-            filters: filterName === 'exe'
-                ? [{ name: '可执行文件', extensions: ['exe', 'bat', 'cmd', 'com'] }]
-                : [{ name: '所有文件', extensions: ['*'] }]
+            filters: [
+                { name: '所有文件', extensions: ['*'] },
+                { name: '可执行文件', extensions: ['exe', 'bat', 'cmd', 'com'] }
+            ]
         });
         if (result.canceled || result.filePaths.length === 0) {
             return { canceled: true };
