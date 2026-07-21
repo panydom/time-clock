@@ -54,6 +54,45 @@ function run(file, args) {
 }
 
 // ──────────────────────────────────────────────
+// 从 CHANGELOG.md 中提取对应版本的更新说明
+// ──────────────────────────────────────────────
+function extractChangelog(version) {
+    const changelogPath = join(ROOT, 'CHANGELOG.md');
+    if (!existsSync(changelogPath)) return null;
+
+    const content = readFileSync(changelogPath, 'utf-8');
+    const lines = content.split('\n');
+
+    // 匹配版本标题行，兼容以下格式：
+    //   ### [0.0.13](https://...) (2026-07-20)
+    //   ### [0.0.5-alpha.1](///...) (2026-07-16)
+    //   ### 0.0.2 (2026-07-15)
+    const versionHeaderRe = /^#{2,3}\s+\[?(\d+\.\d+\.\d+[^\s\]]*)\]?/;
+
+    let startIdx = -1;
+    let endIdx = lines.length;
+
+    for (let i = 0; i < lines.length; i++) {
+        const match = lines[i].match(versionHeaderRe);
+        if (match) {
+            if (match[1] === version) {
+                startIdx = i + 1; // 版本标题行的下一行开始
+            } else if (startIdx !== -1) {
+                // 已找到目标版本，当前行是下一个版本的标题
+                endIdx = i;
+                break;
+            }
+        }
+    }
+
+    if (startIdx === -1) return null;
+
+    return lines.slice(startIdx, endIdx).join('\n').trim();
+}
+
+const releaseNotes = extractChangelog(version);
+
+// ──────────────────────────────────────────────
 // 3. 推送 commit + tag 到远程（standard-version 已本地提交 + 打 tag）
 // ──────────────────────────────────────────────
 console.log('[INFO] 推送 tag 到远程仓库...');
@@ -79,13 +118,22 @@ try {
 // ──────────────────────────────────────────────
 if (!exists) {
     console.log(`[INFO] 创建 Release ${tag}...`);
-    run('gh', [
+    const createArgs = [
         'release', 'create', tag,
         ...assets,
         '--repo', REPO,
         '--title', `TimeClock ${version}`,
-        '--generate-notes',
-    ]);
+    ];
+
+    if (releaseNotes) {
+        console.log('[INFO] 从 CHANGELOG.md 提取更新说明...');
+        createArgs.push('--notes', releaseNotes);
+    } else {
+        console.warn('[WARN] CHANGELOG.md 中未找到版本记录，使用 GitHub 自动生成...');
+        createArgs.push('--generate-notes');
+    }
+
+    run('gh', createArgs);
 } else {
     console.log(`[INFO] Release ${tag} 已存在，上传资产...`);
     try {
@@ -93,7 +141,11 @@ if (!exists) {
     } catch {
         console.warn('[WARN] 上传失败（资产可能已存在），继续...');
     }
-    run('gh', ['release', 'edit', tag, '--draft=false', '--repo', REPO]);
+    const editArgs = ['release', 'edit', tag, '--draft=false', '--repo', REPO];
+    if (releaseNotes) {
+        editArgs.push('--notes', releaseNotes);
+    }
+    run('gh', editArgs);
 }
 
 console.log('═══════════════════════════════════════');
