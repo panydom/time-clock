@@ -1,6 +1,6 @@
 {
     "name": "time-clock",
-    "version": "0.0.14",
+    "version": "0.0.15",
     "description": "待办事项提醒应用",
     "main": "main.js",
     "homepage": "./",
