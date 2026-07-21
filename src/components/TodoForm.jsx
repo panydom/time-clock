@@ -9,7 +9,7 @@ const Option = Select.Option;
 const ACTION_TYPES = [
     { value: 'open', label: '打开文件/程序/URL', icon: '📂' },
     { value: 'command', label: '运行命令', icon: '💻' },
-    { value: 'close', label: '关闭进程', icon: '🛑' },
+    // { value: 'close', label: '关闭进程', icon: '🛑' },
 ];
 
 export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {

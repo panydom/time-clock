@@ -14,15 +14,21 @@ program
 
 // 初始化数据库的辅助函数
 async function initDB() {
-    // 优先使用注册表中的数据目录（与 GUI 共享同一数据库）
-    const registryPath = getRegistryDataDir();
-    if (registryPath) {
-        // 注册表路径是 GUI 写入的完整路径（含 /data），直接使用
-        await dataAccess.init(registryPath);
-    } else {
-        // 无注册表配置，使用默认行为
-        await dataAccess.init();
+    // 开发环境（node cli.js）：直接使用默认数据目录（项目根目录下的 data/），
+    //   与开发版 GUI（main.js 中 state.isDev 分支）保持一致。
+    //   此时不读注册表，避免在装过正式版的机器上污染/误读正式版数据。
+    // 正式环境（CLI 打包 exe，CLI_BUNDLED=true）：优先使用注册表中的数据目录，
+    //   与正式版 GUI 共享同一个数据库。
+    if (process.env.CLI_BUNDLED) {
+        const registryPath = getRegistryDataDir();
+        if (registryPath) {
+            // 注册表路径是 GUI 写入的完整路径（含 /data），直接使用
+            await dataAccess.init(registryPath);
+            return;
+        }
     }
+    // 无注册表配置或开发环境，使用默认行为（CWD/data）
+    await dataAccess.init();
 }
 
 // 列出所有待办事项
