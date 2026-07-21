@@ -625,16 +625,28 @@ async function executeTodoAction(todo) {
 
         case 'command': {
             const cmd = action.target.trim();
-            exec(cmd, { timeout: 30000 }, (error, stdout, stderr) => {
-                if (error) {
-                    logger.error('执行命令失败', { cmd, error: error.message });
-                } else {
-                    logger.info('命令执行成功', { cmd, stdout: stdout?.slice(0, 200) });
-                }
-                if (stderr) {
-                    logger.warn('命令执行有 stderr 输出', { cmd, stderr: stderr?.slice(0, 200) });
-                }
-            });
+            if (action.showWindow) {
+                // 在可见的命令行窗口中执行，使用 /k 保持窗口打开以便查看输出
+                exec(`start "" cmd /k "${cmd}"`, (error) => {
+                    if (error) {
+                        logger.error('打开命令行窗口失败', { cmd, error: error.message });
+                    } else {
+                        logger.info('已在新命令行窗口中执行命令', { cmd });
+                    }
+                });
+            } else {
+                // 后台静默执行，30秒超时
+                exec(cmd, { timeout: 30000 }, (error, stdout, stderr) => {
+                    if (error) {
+                        logger.error('执行命令失败', { cmd, error: error.message });
+                    } else {
+                        logger.info('命令执行成功', { cmd, stdout: stdout?.slice(0, 200) });
+                    }
+                    if (stderr) {
+                        logger.warn('命令执行有 stderr 输出', { cmd, stderr: stderr?.slice(0, 200) });
+                    }
+                });
+            }
             break;
         }
 

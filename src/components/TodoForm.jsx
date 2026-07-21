@@ -26,6 +26,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
     const [actionTarget, setActionTarget] = useState('');
     const [actionTesting, setActionTesting] = useState(false);
     const [actionMessage, setActionMessage] = useState(null);
+    const [actionShowWindow, setActionShowWindow] = useState(false);
 
     // 已安装软件列表弹窗状态
     const [softwarePickerVisible, setSoftwarePickerVisible] = useState(false);
@@ -48,6 +49,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
             setActionTarget('');
             setActionTesting(false);
             setActionMessage(null);
+            setActionShowWindow(false);
             setError(null);
             setLoading(false);
         }
@@ -69,6 +71,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                     setActionEnabled(true);
                     setActionType(action.type);
                     setActionTarget(action.target);
+                    setActionShowWindow(!!action.showWindow);
                 } else {
                     setActionEnabled(false);
                 }
@@ -79,6 +82,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
             setActionEnabled(false);
             setActionType('open');
             setActionTarget('');
+            setActionShowWindow(false);
         }
         setError(null);
         setActionMessage(null);
@@ -99,7 +103,11 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
 
     const buildActionConfig = () => {
         if (!actionEnabled || !actionTarget.trim()) return null;
-        return JSON.stringify({ type: actionType, target: actionTarget.trim() });
+        const config = { type: actionType, target: actionTarget.trim() };
+        if (actionType === 'command' && actionShowWindow) {
+            config.showWindow = true;
+        }
+        return JSON.stringify(config);
     };
 
     const handleSelectFile = async () => {
@@ -196,6 +204,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                 setActionEnabled(false);
                 setActionType('open');
                 setActionTarget('');
+                setActionShowWindow(false);
             } else {
                 // 父组件会处理具体的错误信息
                 setError('添加失败，请检查输入信息');
@@ -349,9 +358,22 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
 
                             <div className="action-hint">
                                 {actionType === 'open' && '⏰ 提醒时会打开此文件、程序或网址'}
-                                {actionType === 'command' && '⏰ 提醒时会运行该命令（30秒超时）'}
+                                {actionType === 'command' && (actionShowWindow
+                                    ? '⏰ 提醒时会打开命令行窗口执行该命令（窗口保持打开）'
+                                    : '⏰ 提醒时会运行该命令（后台执行，30秒超时）')}
                                 {actionType === 'close' && '⏰ 提醒时会强制关闭该进程'}
                             </div>
+
+                            {actionType === 'command' && (
+                                <label className="action-checkbox-row">
+                                    <input
+                                        type="checkbox"
+                                        checked={actionShowWindow}
+                                        onChange={(e) => setActionShowWindow(e.target.checked)}
+                                    />
+                                    <span>在命令行窗口中执行（可查看输出）</span>
+                                </label>
+                            )}
 
                             {actionMessage && (
                                 <div className={`action-message action-message-${actionMessage.type}`}>

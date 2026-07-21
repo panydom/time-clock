@@ -314,6 +314,25 @@
   line-height: 1.4;
 }
 
+/* 命令行窗口选项勾选框 */
+.action-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.3rem;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.action-checkbox-row input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: var(--color-accent);
+  width: 14px;
+  height: 14px;
+}
+
 /* 动作提示消息 */
 .action-message {
   display: flex;
