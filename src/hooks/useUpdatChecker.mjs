@@ -69,6 +69,40 @@ export const useUpdateChecker = () => {
         }
     }, []);
 
+    // 自动定时检查更新（静默）
+    // 生产环境每30分钟检查一次，开发环境每1分钟检查一次便于调试
+    // checkForUpdates 已通过 useCallback 稳定化，此 effect 仅在挂载时执行一次
+    useEffect(() => {
+        let timer = null;
+
+        const startTimer = (interval) => {
+            const minutes = Math.round(interval / 60000);
+            console.log(`启动定时自动检查更新，间隔: ${minutes}分钟`);
+            timer = setInterval(() => {
+                console.log(`定时自动检查更新（每${minutes}分钟）...`);
+                checkForUpdates(true).catch(err => {
+                    console.warn('定时自动检查更新失败:', err);
+                });
+            }, interval);
+        };
+
+        // 根据环境决定检查间隔
+        const PROD_INTERVAL = 30 * 60 * 1000; // 30分钟
+        const DEV_INTERVAL = 1 * 60 * 1000;   // 1分钟
+
+        if (window.electron?.isDev) {
+            window.electron.isDev()
+                .then(isDev => startTimer(isDev ? DEV_INTERVAL : PROD_INTERVAL))
+                .catch(() => startTimer(PROD_INTERVAL));
+        } else {
+            startTimer(PROD_INTERVAL);
+        }
+
+        return () => {
+            if (timer) clearInterval(timer);
+        };
+    }, [checkForUpdates]);
+
     // 手动设置更新信息的函数（用于下载完成时的状态更新）
     const setUpdateInfoExternal = useCallback((updater) => {
         setUpdateInfo(prev => {
