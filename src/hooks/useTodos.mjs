@@ -95,6 +95,9 @@ export function useTodos() {
                 return;
             }
 
+            // replaceTodos 已改为安全合并模式（INSERT OR REPLACE），
+            // 不会删除 DB 中已有但不在 parsed 列表中的行（如 CLI 新增的待办），
+            // 因此即使此处误触发也不会造成数据丢失
             const updated = await window.electron.replaceTodos(parsed);
             setTodos(updated);
             setInitialLoadComplete(true);

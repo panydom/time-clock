@@ -188,6 +188,8 @@ class DataAccess {
         }
         
         try {
+            // 写前同步：防止外部进程的写入被覆盖
+            this._syncFromDisk();
             // 确保表存在
             let stmt = this.db.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='preferences'`);
             const tableExists = stmt.step();
@@ -233,6 +235,8 @@ class DataAccess {
         }
         
         try {
+            // 写前同步：防止外部进程的写入被覆盖
+            this._syncFromDisk();
             const stmt = this.db.prepare(`DELETE FROM preferences WHERE key = ?`);
             stmt.bind([key]);
             stmt.step();
@@ -261,6 +265,8 @@ class DataAccess {
 
     // 添加待办事项
     addTodo(todo) {
+        // 写前同步：防止 CLI 等外部进程的写入被覆盖
+        this._syncFromDisk();
         // 不修改入参，自动生成缺失的 ID 和创建时间
         const enriched = {
             id: require('crypto').randomUUID(),
@@ -279,6 +285,8 @@ class DataAccess {
 
     // 更新待办事项
     updateTodo(id, updates) {
+        // 写前同步：防止 CLI 等外部进程的写入被覆盖
+        this._syncFromDisk();
         const fields = [];
         const values = [];
         
@@ -328,17 +336,23 @@ class DataAccess {
 
     // 删除待办事项
     deleteTodo(id) {
+        // 写前同步：防止 CLI 等外部进程的写入被覆盖
+        this._syncFromDisk();
         this.db.run('DELETE FROM todos WHERE id = ?', [id]);
         this.save();
         return true;
     }
 
-    // 批量替换待办事项
+    // 批量替换待办事项（安全合并模式）
+    // 使用 INSERT OR REPLACE 代替 DELETE + INSERT，
+    // 保留外部进程（CLI）写入的、不在 newTodos 列表中的行，
+    // 避免误判「DB 为空」时清空已有数据。
     replaceTodos(newTodos) {
-        this.db.run('DELETE FROM todos');
+        // 写前同步：确保内存状态与磁盘一致
+        this._syncFromDisk();
         
         const stmt = this.db.prepare(`
-            INSERT INTO todos (id, title, reminderTime, repeat, completed, reminded, createdAt, sortOrder, pinned, action)
+            INSERT OR REPLACE INTO todos (id, title, reminderTime, repeat, completed, reminded, createdAt, sortOrder, pinned, action)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
         
@@ -354,6 +368,8 @@ class DataAccess {
 
     // 重新排序
     reorderTodos(orderedIds) {
+        // 写前同步：防止 CLI 等外部进程的写入被覆盖
+        this._syncFromDisk();
         const stmt = this.db.prepare('UPDATE todos SET sortOrder = ? WHERE id = ?');
         
         orderedIds.forEach((id, index) => {
@@ -408,6 +424,24 @@ class DataAccess {
             this.db.close();
             const buffer = fs.readFileSync(this.dbPath);
             this.db = new this.SQL.Database(buffer);
+        }
+    }
+
+    // 写前同步：在每次写操作前从磁盘重新加载数据库
+    // 确保内存状态与磁盘文件一致，避免外部进程（如 CLI）的写入
+    // 被 GUI 的内存快照覆盖丢失。
+    // 与 reload() 的区别：增加错误处理，重载失败时保持当前内存状态。
+    _syncFromDisk() {
+        if (!this.db || !this.dbPath || !fs.existsSync(this.dbPath)) {
+            return;
+        }
+        try {
+            this.db.close();
+            const buffer = fs.readFileSync(this.dbPath);
+            this.db = new this.SQL.Database(buffer);
+        } catch (err) {
+            // 重载失败时保持当前内存状态，避免写入操作完全中断
+            console.error('[DataAccess] 写前同步失败，使用当前内存状态继续:', err.message);
         }
     }
 

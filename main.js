@@ -136,8 +136,13 @@ app.whenReady().then(async () => {
     logger.info('启动提醒检查定时器（1秒间隔）');
     setInterval(checkReminders, 1000);
 
-    // 每10秒更新一次浮层内容（确保倒计时和状态同步）
-    setInterval(updateOverlayContent, 10000);
+    // 每10秒从磁盘重新加载数据库，感知 CLI 等外部进程的变更
+    // 解决：CLI 新增的待办如果发生在 GUI 上次读库之后，
+    // 提醒轮询和浮层无法感知，直到下次 get-todos IPC 才会 reload
+    setInterval(() => {
+        dataAccess.reload();
+        updateOverlayContent();
+    }, 10000);
 
     app.on('activate', () => {
         logger.debug('应用激活事件');
