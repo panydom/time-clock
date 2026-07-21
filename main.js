@@ -1070,6 +1070,13 @@ ipcMain.handle('update-todo', async (event, id, updates) => {
             clearReminderTimer(id);
         }
 
+        // 修改提醒时间意味着需要重新提醒，自动重置 reminded 标志
+        // （除非调用方明确指定了 reminded 的值）
+        if (updates.reminderTime && updates.reminded === undefined) {
+            updates.reminded = false;
+            logger.info('修改提醒时间，已重置 reminded 标志', { todoId: id });
+        }
+
         const updated = await dataAccess.updateTodo(id, updates);
 
         if (updated) {
