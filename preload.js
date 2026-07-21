@@ -78,6 +78,8 @@ contextBridge.exposeInMainWorld('electron', {
     getInstalledSoftware: () => ipcRenderer.invoke('get-installed-software'),
     // 切换开发者工具
     toggleDevTools: () => ipcRenderer.invoke('toggle-dev-tools'),
+    // 用系统默认浏览器打开外部链接
+    openExternal: (url) => ipcRenderer.invoke('open-external-url', url),
     
     // ========== 更新系统 IPC ==========
     

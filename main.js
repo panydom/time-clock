@@ -1802,3 +1802,23 @@ ipcMain.handle('toggle-dev-tools', async () => {
         return { success: false, error: error.message };
     }
 });
+
+// 用系统默认浏览器打开外部链接
+ipcMain.handle('open-external-url', async (event, url) => {
+    try {
+        if (!url || typeof url !== 'string') {
+            return { success: false, error: '无效的 URL' };
+        }
+        // 仅允许 http/https 协议，防止任意协议注入
+        if (!/^https?:\/\//i.test(url)) {
+            logger.warn('拒绝打开非 http(s) 链接', { url });
+            return { success: false, error: '仅支持 http/https 链接' };
+        }
+        await shell.openExternal(url);
+        logger.info('已在默认浏览器打开链接', { url });
+        return { success: true };
+    } catch (error) {
+        logger.error('打开外部链接失败', { url, error: error.message });
+        return { success: false, error: error.message };
+    }
+});

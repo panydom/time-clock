@@ -1,6 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Button, Modal, Progress, Typography, Space, Alert, Tag } from '@arco-design/web-react';
 import { IconDownload, IconCheck, IconClose, IconRefresh } from '@arco-design/web-react/icon';
+import { marked } from 'marked';
+import '../styles/update.css';
+
+// 配置 marked：启用 GFM（表格、删除线、任务列表等）
+marked.setOptions({
+    gfm: true,
+    breaks: true
+});
 
 const { Text, Title } = Typography;
 
@@ -16,6 +24,27 @@ function UpdateDialog({
 }) {
     const [status, setStatus] = useState('checking'); // checking, available, downloading, downloaded, installing
     const [isStartingDownload, setIsStartingDownload] = useState(false);
+
+    // 将 markdown 发布说明解析为 HTML，避免每次渲染重复解析
+    const changelogHtml = useMemo(() => {
+        if (!updateInfo?.body) return '';
+        try {
+            return marked.parse(updateInfo.body);
+        } catch {
+            return updateInfo.body;
+        }
+    }, [updateInfo?.body]);
+
+    // 通过事件委托拦截更新说明中的链接点击，用系统默认浏览器打开
+    const handleChangelogClick = (e) => {
+        const link = e.target.closest('a');
+        if (link && link.href) {
+            e.preventDefault();
+            if (window.electron?.openExternal) {
+                window.electron.openExternal(link.href);
+            }
+        }
+    };
 
     useEffect(() => {
         if (updateInfo && updateInfo.downloadComplete) {
@@ -152,24 +181,11 @@ function UpdateDialog({
                             {updateInfo.body && (
                                 <Space direction="vertical" size="small" style={{ width: '100%' }}>
                                     <Text strong>更新说明:</Text>
-                                    <div style={{ 
-                                        maxHeight: 200, 
-                                        overflow: 'auto',
-                                        backgroundColor: '#f7f8fa',
-                                        padding: 12,
-                                        borderRadius: 4,
-                                        fontSize: 14,
-                                        lineHeight: 1.5
-                                    }}>
-                                        <pre style={{ 
-                                            margin: 0, 
-                                            whiteSpace: 'pre-wrap',
-                                            wordBreak: 'break-word',
-                                            fontFamily: 'inherit'
-                                        }}>
-                                            {updateInfo.body}
-                                        </pre>
-                                    </div>
+                                    <div
+                                        className="update-changelog"
+                                        onClick={handleChangelogClick}
+                                        dangerouslySetInnerHTML={{ __html: changelogHtml }}
+                                    />
                                 </Space>
                             )}
 

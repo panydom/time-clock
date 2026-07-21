@@ -1,6 +1,6 @@
 {
     "name": "time-clock",
-    "version": "0.0.14",
+    "version": "0.0.13",
     "description": "待办事项提醒应用",
     "main": "main.js",
     "homepage": "./",
@@ -84,6 +84,7 @@
         "core-js": "^3.33.0",
         "electron-is-dev": "^2.0.0",
         "lucide-react": "^0.475.0",
+        "marked": "^18.0.7",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
         "sql.js": "^1.8.0",
