@@ -78,6 +78,43 @@
   box-shadow: 0 0 0 3px var(--color-accent-subtle) !important;
 }
 
+/* ==============================================
+   DatePicker Popup - 绿色主题覆盖
+   ============================================== */
+
+/* 日期选择器弹窗容器 */
+.arco-picker-container {
+  --arcoblue-1: #ecfdf5 !important;
+  --arcoblue-2: #d1fae5 !important;
+  --arcoblue-3: #a7f3d0 !important;
+  --arcoblue-4: #6ee7b7 !important;
+  --arcoblue-5: #34d399 !important;
+  --arcoblue-6: #059669 !important;
+  --arcoblue-7: #047857 !important;
+  --arcoblue-8: #065f46 !important;
+  --arcoblue-9: #064e3b !important;
+  --arcoblue-10: #022c22 !important;
+}
+
+.arco-picker-cell-today::after {
+  background: var(--color-accent) !important;
+}
+
+.arco-picker-cell-selected .arco-picker-date-value {
+  background: var(--color-accent) !important;
+}
+
+/* // 选择时间按钮 */
+.arco-picker-btn-select-time, .arco-picker-btn-select-date {
+  color: var(--color-accent) !important;
+}
+
+/* 确定/清除按钮 */
+.arco-picker-btn-confirm {
+  background: var(--color-accent) !important;
+  border-color: var(--color-accent) !important;
+}
+
 /* Submit Button */
 .todo-form .arco-btn-primary {
   border-radius: var(--radius-sm) !important;
