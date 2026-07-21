@@ -2,65 +2,65 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-### [0.0.14](https://pany.github.com/panydom/time-clock/compare/v0.0.13...v0.0.14) (2026-07-21)
+### [0.0.14](https://github.com/panydom/time-clock/compare/v0.0.13...v0.0.14) (2026-07-21)
 
 
 ### Features
 
-* 编辑事项 ([5aca2d2](https://pany.github.com/panydom/time-clock/commit/5aca2d2f3757ac9de36a24e31ad203cc8037e698))
-* 更新cli中list子命令，添加action输出 ([70eeb94](https://pany.github.com/panydom/time-clock/commit/70eeb940b505ae338d82e71c6fdbe4267f03a7d5))
-* 自动提取发布内容 ([7ff1edb](https://pany.github.com/panydom/time-clock/commit/7ff1edb68f588035a8193775f4ccec8df0bb97f6))
+* 编辑事项 ([5aca2d2](https://github.com/panydom/time-clock/commit/5aca2d2f3757ac9de36a24e31ad203cc8037e698))
+* 更新cli中list子命令，添加action输出 ([70eeb94](https://github.com/panydom/time-clock/commit/70eeb940b505ae338d82e71c6fdbe4267f03a7d5))
+* 自动提取发布内容 ([7ff1edb](https://github.com/panydom/time-clock/commit/7ff1edb68f588035a8193775f4ccec8df0bb97f6))
 
 
 ### Bug Fixes
 
-* 软件列表的报错 ([b34c198](https://pany.github.com/panydom/time-clock/commit/b34c1989ee00ec547180c835a5f8a64e95d53496))
-* 时间选择器颜色调整 ([7914c5f](https://pany.github.com/panydom/time-clock/commit/7914c5f417b92c2ec3b2af22679f214467fe6a40))
-* 事项动作支持选择所有类型的文件 ([e9aac9f](https://pany.github.com/panydom/time-clock/commit/e9aac9f22df983fd52f6b44146106ae653776fe5))
-* 修复推送的问题 ([e18996d](https://pany.github.com/panydom/time-clock/commit/e18996d910fd64174cf8845d9f90c6978856752b))
-* 修改单次提醒事项时间无法再次提醒的问题 ([341cf75](https://pany.github.com/panydom/time-clock/commit/341cf753e67c173aa0dffb339b66ae7a5c1997be))
+* 软件列表的报错 ([b34c198](https://github.com/panydom/time-clock/commit/b34c1989ee00ec547180c835a5f8a64e95d53496))
+* 时间选择器颜色调整 ([7914c5f](https://github.com/panydom/time-clock/commit/7914c5f417b92c2ec3b2af22679f214467fe6a40))
+* 事项动作支持选择所有类型的文件 ([e9aac9f](https://github.com/panydom/time-clock/commit/e9aac9f22df983fd52f6b44146106ae653776fe5))
+* 修复推送的问题 ([e18996d](https://github.com/panydom/time-clock/commit/e18996d910fd64174cf8845d9f90c6978856752b))
+* 修改单次提醒事项时间无法再次提醒的问题 ([341cf75](https://github.com/panydom/time-clock/commit/341cf753e67c173aa0dffb339b66ae7a5c1997be))
 
-### [0.0.13](https://pany.github.com/panydom/time-clock/compare/v0.0.12...v0.0.13) (2026-07-20)
-
-
-### Features
-
-* 简约窗口位置持久化 ([cd1d513](https://pany.github.com/panydom/time-clock/commit/cd1d51335eb12c3785faa3e566aa93181e09c8b6))
-
-### [0.0.12](https://pany.github.com/panydom/time-clock/compare/v0.0.10...v0.0.12) (2026-07-20)
+### [0.0.13](https://github.com/panydom/time-clock/compare/v0.0.12...v0.0.13) (2026-07-20)
 
 
 ### Features
 
-* 更新后安装 ([da3839e](https://pany.github.com/panydom/time-clock/commit/da3839eb0ec64c73557fe0a765392d2f62f3f208))
-* 后台下载 ([7d76a6e](https://pany.github.com/panydom/time-clock/commit/7d76a6e642ae14b0999c1af4c161b1d29c022630))
-* 获取软件更新 ([2fe8a15](https://pany.github.com/panydom/time-clock/commit/2fe8a15dcb66144d26f8b0a95dd83ecc075a88a7))
-* 支持检查是否已下载 ([1be4fcb](https://pany.github.com/panydom/time-clock/commit/1be4fcb54de0f45290f9f3d2ee96b1834dbc9b4e))
-* 支持下载更新 ([6df0fd8](https://pany.github.com/panydom/time-clock/commit/6df0fd854abc1ade3a63c26358814973d2b633b9))
-* auto release ([eecb73b](https://pany.github.com/panydom/time-clock/commit/eecb73b88a2d61add1ac3a3909e0714236e3f91a))
+* 简约窗口位置持久化 ([cd1d513](https://github.com/panydom/time-clock/commit/cd1d51335eb12c3785faa3e566aa93181e09c8b6))
+
+### [0.0.12](https://github.com/panydom/time-clock/compare/v0.0.10...v0.0.12) (2026-07-20)
+
+
+### Features
+
+* 更新后安装 ([da3839e](https://github.com/panydom/time-clock/commit/da3839eb0ec64c73557fe0a765392d2f62f3f208))
+* 后台下载 ([7d76a6e](https://github.com/panydom/time-clock/commit/7d76a6e642ae14b0999c1af4c161b1d29c022630))
+* 获取软件更新 ([2fe8a15](https://github.com/panydom/time-clock/commit/2fe8a15dcb66144d26f8b0a95dd83ecc075a88a7))
+* 支持检查是否已下载 ([1be4fcb](https://github.com/panydom/time-clock/commit/1be4fcb54de0f45290f9f3d2ee96b1834dbc9b4e))
+* 支持下载更新 ([6df0fd8](https://github.com/panydom/time-clock/commit/6df0fd854abc1ade3a63c26358814973d2b633b9))
+* auto release ([eecb73b](https://github.com/panydom/time-clock/commit/eecb73b88a2d61add1ac3a3909e0714236e3f91a))
 
 
 ### Bug Fixes
 
-* toggleMaximize方法丢失的问题 ([666362f](https://pany.github.com/panydom/time-clock/commit/666362f0d655de36ec8fced94462d9f7ffcd3ea0))
-* toggleMaximize方法丢失的问题 ([5c6c8a6](https://pany.github.com/panydom/time-clock/commit/5c6c8a6249665616ab59c118fea0543320c4c120))
+* toggleMaximize方法丢失的问题 ([666362f](https://github.com/panydom/time-clock/commit/666362f0d655de36ec8fced94462d9f7ffcd3ea0))
+* toggleMaximize方法丢失的问题 ([5c6c8a6](https://github.com/panydom/time-clock/commit/5c6c8a6249665616ab59c118fea0543320c4c120))
 
-### [0.0.11](https://pany.github.com/panydom/time-clock/compare/v0.0.10...v0.0.11) (2026-07-20)
+### [0.0.11](https://github.com/panydom/time-clock/compare/v0.0.10...v0.0.11) (2026-07-20)
 
 
 ### Features
 
-* 更新后安装 ([da3839e](https://pany.github.com/panydom/time-clock/commit/da3839eb0ec64c73557fe0a765392d2f62f3f208))
-* 后台下载 ([7d76a6e](https://pany.github.com/panydom/time-clock/commit/7d76a6e642ae14b0999c1af4c161b1d29c022630))
-* 获取软件更新 ([2fe8a15](https://pany.github.com/panydom/time-clock/commit/2fe8a15dcb66144d26f8b0a95dd83ecc075a88a7))
-* 支持检查是否已下载 ([1be4fcb](https://pany.github.com/panydom/time-clock/commit/1be4fcb54de0f45290f9f3d2ee96b1834dbc9b4e))
-* 支持下载更新 ([6df0fd8](https://pany.github.com/panydom/time-clock/commit/6df0fd854abc1ade3a63c26358814973d2b633b9))
-* auto release ([eecb73b](https://pany.github.com/panydom/time-clock/commit/eecb73b88a2d61add1ac3a3909e0714236e3f91a))
+* 更新后安装 ([da3839e](https://github.com/panydom/time-clock/commit/da3839eb0ec64c73557fe0a765392d2f62f3f208))
+* 后台下载 ([7d76a6e](https://github.com/panydom/time-clock/commit/7d76a6e642ae14b0999c1af4c161b1d29c022630))
+* 获取软件更新 ([2fe8a15](https://github.com/panydom/time-clock/commit/2fe8a15dcb66144d26f8b0a95dd83ecc075a88a7))
+* 支持检查是否已下载 ([1be4fcb](https://github.com/panydom/time-clock/commit/1be4fcb54de0f45290f9f3d2ee96b1834dbc9b4e))
+* 支持下载更新 ([6df0fd8](https://github.com/panydom/time-clock/commit/6df0fd854abc1ade3a63c26358814973d2b633b9))
+* auto release ([eecb73b](https://github.com/panydom/time-clock/commit/eecb73b88a2d61add1ac3a3909e0714236e3f91a))
 
 
 ### Bug Fixes
 
-* toggleMaximize方法丢失的问题 ([5c6c8a6](https://pany.github.com/panydom/time-clock/commit/5c6c8a6249665616ab59c118fea0543320c4c120))
+* toggleMaximize方法丢失的问题 ([5c6c8a6](https://github.com/panydom/time-clock/commit/5c6c8a6249665616ab59c118fea0543320c4c120))
 
 ### [0.0.10](///compare/v0.0.9...v0.0.10) (2026-07-19)
 

@@ -1,6 +1,6 @@
 {
     "name": "time-clock",
-    "version": "0.0.13",
+    "version": "0.0.14",
     "description": "待办事项提醒应用",
     "main": "main.js",
     "homepage": "./",
@@ -75,6 +75,10 @@
     "keywords": [],
     "author": "",
     "license": "ISC",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/panydom/time-clock.git"
+    },
     "type": "commonjs",
     "dependencies": {
         "@arco-design/web-react": "^2.66.15",
