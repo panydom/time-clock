@@ -314,6 +314,74 @@
   line-height: 1.4;
 }
 
+/* 脚本执行区域 */
+.action-script-section {
+  margin-bottom: 0.6rem;
+}
+
+.action-script-mode-toggle {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.action-script-mode-buttons {
+  display: flex;
+  gap: 0.4rem;
+  flex: 1;
+}
+
+.action-script-mode-btn {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.action-script-mode-btn:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-accent);
+}
+
+.action-script-mode-btn.active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+
+.action-script-textarea {
+  width: 100%;
+  min-height: 120px;
+  font-size: 0.82rem;
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.2s;
+  line-height: 1.5;
+}
+
+.action-script-textarea:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-subtle);
+}
+
+.action-script-textarea::placeholder {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+}
+
 /* 命令行环境选择 + 窗口选项行 */
 .action-options-row {
   display: flex;

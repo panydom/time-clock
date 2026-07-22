@@ -9,6 +9,7 @@ const Option = Select.Option;
 const ACTION_TYPES = [
     { value: 'open', label: '打开文件/程序/URL', icon: '📂' },
     { value: 'command', label: '运行命令', icon: '💻' },
+    { value: 'script', label: '运行脚本', icon: '📜' },
     // { value: 'close', label: '关闭进程', icon: '🛑' },
 ];
 
@@ -35,6 +36,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
     const [actionWslDistro, setActionWslDistro] = useState('');
     const [wslDistros, setWslDistros] = useState([]);
     const [wslDistrosLoading, setWslDistrosLoading] = useState(false);
+    const [scriptSource, setScriptSource] = useState('content');
 
     // 已安装软件列表弹窗状态
     const [softwarePickerVisible, setSoftwarePickerVisible] = useState(false);
@@ -86,6 +88,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
             setActionShell('cmd');
             setActionShellPath('');
             setActionWslDistro('');
+            setScriptSource('content');
             setError(null);
             setLoading(false);
         }
@@ -111,6 +114,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
                     setActionShell(action.shell || 'cmd');
                     setActionShellPath(action.shellPath || '');
                     setActionWslDistro(action.wslDistro || '');
+                    setScriptSource(action.scriptSource || 'content');
                 } else {
                     setActionEnabled(false);
                 }
@@ -125,6 +129,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
             setActionShell('cmd');
             setActionShellPath('');
             setActionWslDistro('');
+            setScriptSource('content');
         }
         setError(null);
         setActionMessage(null);
@@ -146,18 +151,23 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
     const buildActionConfig = () => {
         if (!actionEnabled || !actionTarget.trim()) return null;
         const config = { type: actionType, target: actionTarget.trim() };
-        if (actionType === 'command') {
+        if (actionType === 'command' || actionType === 'script') {
             config.shell = actionShell;
             if (actionShowWindow) {
                 config.showWindow = true;
             }
             if (actionShell === 'gitbash' && actionShellPath.trim()) {
                 config.shellPath = actionShellPath.trim();
-                window.electron?.setShellPreference?.('gitbashPath', actionShellPath.trim());
+                if (actionType === 'command') {
+                    window.electron?.setShellPreference?.('gitbashPath', actionShellPath.trim());
+                }
             }
             if (actionShell === 'wsl' && actionWslDistro.trim()) {
                 config.wslDistro = actionWslDistro.trim();
             }
+        }
+        if (actionType === 'script') {
+            config.scriptSource = scriptSource;
         }
         return JSON.stringify(config);
     };
@@ -280,6 +290,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
                 setActionShell('cmd');
                 setActionShellPath('');
                 setActionWslDistro('');
+                setScriptSource('content');
             } else {
                 // 父组件会处理具体的错误信息
                 setError('添加失败，请检查输入信息');
@@ -392,54 +403,117 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
                                 </Select>
                             </div>
 
-                            <div className="action-config-row action-target-row">
-                                <div className="action-target-input-wrap">
-                                    <Input
-                                        value={actionTarget}
-                                        onChange={setActionTarget}
-                                        placeholder={getActionPlaceholder()}
-                                    />
+                            {actionType !== 'script' && (
+                                <div className="action-config-row action-target-row">
+                                    <div className="action-target-input-wrap">
+                                        <Input
+                                            value={actionTarget}
+                                            onChange={setActionTarget}
+                                            placeholder={getActionPlaceholder()}
+                                        />
+                                    </div>
+                                    {actionType === 'open' && (
+                                        <button
+                                            type="button"
+                                            className="action-file-btn"
+                                            onClick={handleSelectFile}
+                                            title="浏览文件..."
+                                        >
+                                            📁
+                                        </button>
+                                    )}
+                                    {actionType === 'open' && (
+                                        <button
+                                            type="button"
+                                            className="action-apps-btn"
+                                            onClick={() => setSoftwarePickerVisible(true)}
+                                            title="从已安装的软件中选择..."
+                                        >
+                                            📋
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        className="action-test-btn"
+                                        onClick={handleTestAction}
+                                        disabled={actionTesting || !actionTarget.trim()}
+                                        title="立即测试执行此动作"
+                                    >
+                                        {actionTesting ? '⏳' : '▶️'}
+                                    </button>
                                 </div>
-                                {actionType === 'open' && (
-                                    <button
-                                        type="button"
-                                        className="action-file-btn"
-                                        onClick={handleSelectFile}
-                                        title="浏览文件..."
-                                    >
-                                        📁
-                                    </button>
-                                )}
-                                {actionType === 'open' && (
-                                    <button
-                                        type="button"
-                                        className="action-apps-btn"
-                                        onClick={() => setSoftwarePickerVisible(true)}
-                                        title="从已安装的软件中选择..."
-                                    >
-                                        📋
-                                    </button>
-                                )}
-                                <button
-                                    type="button"
-                                    className="action-test-btn"
-                                    onClick={handleTestAction}
-                                    disabled={actionTesting || !actionTarget.trim()}
-                                    title="立即测试执行此动作"
-                                >
-                                    {actionTesting ? '⏳' : '▶️'}
-                                </button>
-                            </div>
+                            )}
+
+                            {actionType === 'script' && (
+                                <div className="action-script-section">
+                                    <div className="action-script-mode-toggle">
+                                        <div className="action-script-mode-buttons">
+                                            <button
+                                                type="button"
+                                                className={`action-script-mode-btn ${scriptSource === 'content' ? 'active' : ''}`}
+                                                onClick={() => setScriptSource('content')}
+                                            >
+                                                脚本内容
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`action-script-mode-btn ${scriptSource === 'file' ? 'active' : ''}`}
+                                                onClick={() => setScriptSource('file')}
+                                            >
+                                                脚本文件
+                                            </button>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="action-test-btn"
+                                            onClick={handleTestAction}
+                                            disabled={actionTesting || !actionTarget.trim()}
+                                            title="立即测试执行此脚本"
+                                        >
+                                            {actionTesting ? '⏳' : '▶️'}
+                                        </button>
+                                    </div>
+                                    {scriptSource === 'content' ? (
+                                        <textarea
+                                            className="action-script-textarea"
+                                            value={actionTarget}
+                                            onChange={(e) => setActionTarget(e.target.value)}
+                                            placeholder={'输入脚本内容...\n如: echo hello\ndir\npause'}
+                                            rows={6}
+                                        />
+                                    ) : (
+                                        <div className="action-shellpath-row">
+                                            <input
+                                                className="action-shellpath-input"
+                                                value={actionTarget}
+                                                onChange={(e) => setActionTarget(e.target.value)}
+                                                placeholder="选择脚本文件路径..."
+                                            />
+                                            <button
+                                                type="button"
+                                                className="action-shellpath-btn"
+                                                onClick={handleSelectFile}
+                                                title="浏览选择脚本文件"
+                                            >
+                                                📁
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="action-hint">
                                 {actionType === 'open' && '⏰ 提醒时会打开此文件、程序或网址'}
                                 {actionType === 'command' && (actionShowWindow
                                     ? `⏰ 提醒时会打开${SHELL_LABELS[actionShell] || actionShell}窗口执行该命令（窗口保持打开）`
                                     : `⏰ 提醒时会在${SHELL_LABELS[actionShell] || actionShell}中运行该命令（后台执行，30秒超时）`)}
+                                {actionType === 'script' && (actionShowWindow
+                                    ? `⏰ 提醒时会打开${SHELL_LABELS[actionShell] || actionShell}窗口执行该脚本（窗口保持打开）`
+                                    : `⏰ 提醒时会在${SHELL_LABELS[actionShell] || actionShell}中执行该脚本（后台执行，30秒超时）`)}
                                 {actionType === 'close' && '⏰ 提醒时会强制关闭该进程'}
                             </div>
 
-                            {actionType === 'command' && (
+                            {(actionType === 'command' || actionType === 'script') && (
                                 <div className="action-options-row">
                                     <div className="action-shell-select">
                                         <span className="action-shell-label">环境</span>
@@ -471,7 +545,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
                                 </div>
                             )}
 
-                            {actionType === 'command' && actionShell === 'gitbash' && (
+                            {(actionType === 'command' || actionType === 'script') && actionShell === 'gitbash' && (
                                 <div className="action-shellpath-row">
                                     <input
                                         className="action-shellpath-input"
@@ -490,7 +564,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
                                 </div>
                             )}
 
-                            {actionType === 'command' && actionShell === 'wsl' && (
+                            {(actionType === 'command' || actionType === 'script') && actionShell === 'wsl' && (
                                 <div className="action-shellpath-row">
                                     <span className="action-shell-label">发行版</span>
                                     <select

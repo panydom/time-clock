@@ -69,9 +69,9 @@ program.command('list')
             if (todo.action) {
                 try {
                     const a = typeof todo.action === 'string' ? JSON.parse(todo.action) : todo.action;
-                    const labels = { open: '打开', command: '命令', close: '关闭' };
+                    const labels = { open: '打开', command: '命令', script: '脚本', close: '关闭' };
                     const shellLabels = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash', wsl: 'WSL' };
-                    let actionStr = `${labels[a.type] || a.type} → ${a.target}`;
+                    let actionStr = `${labels[a.type] || a.type} → ${a.target.slice(0, 60)}${a.target.length > 60 ? '...' : ''}`;
                     if (a.shell) actionStr += ` [${shellLabels[a.shell] || a.shell}]`;
                     if (a.showWindow) actionStr += ' (窗口)';
                     if (a.shellPath) actionStr += ` 路径:${a.shellPath}`;
@@ -92,7 +92,7 @@ program.command('add <title>')
     .option('-t, --time <time>', '提醒时间 (格式: YYYY-MM-DD HH:mm 或 "tomorrow 9:00" 或 YYYY-MM-DDTHH:mm)')
     .option('-r, --repeat <interval>', '重复周期 (minutely, hourly, daily, weekly, monthly, quarterly, yearly, weekdays)')
     .option('-p, --pin', '置顶待办')
-    .option('-a, --action <json>', '提醒时执行的动作。支持三种类型: open(打开文件/程序/URL), command(运行命令), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} / {"type":"command","target":"shutdown /s /t 60"} / {"type":"command","target":"Get-Process","shell":"powershell"} / {"type":"command","target":"ls -la","shell":"gitbash","showWindow":true,"shellPath":"C:\\Program Files\\Git\\bin\\bash.exe"} / {"type":"command","target":"ls","shell":"wsl","wslDistro":"Ubuntu","showWindow":true} / {"type":"close","target":"notepad.exe"}。可选字段: shell(cmd/powershell/gitbash/wsl), showWindow(true/false), shellPath(Git Bash路径), wslDistro(WSL发行版名)')
+    .option('-a, --action <json>', '提醒时执行的动作。支持四种类型: open(打开文件/程序/URL), command(运行命令), script(运行脚本), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} / {"type":"command","target":"shutdown /s /t 60","shell":"cmd"} / {"type":"command","target":"Get-Process","shell":"powershell","showWindow":true} / {"type":"script","target":"echo hello\npause","shell":"cmd","scriptSource":"content","showWindow":true} / {"type":"script","target":"C:\\scripts\\test.bat","shell":"cmd","scriptSource":"file"} / {"type":"script","target":"Get-Process\nStop-Service -Name spooler","shell":"powershell","scriptSource":"content"} / {"type":"script","target":"ls -la\necho done","shell":"gitbash","scriptSource":"content","showWindow":true} / {"type":"script","target":"df -h","shell":"wsl","wslDistro":"Ubuntu","scriptSource":"content"} / {"type":"close","target":"notepad.exe"}。可选字段: shell(cmd/powershell/gitbash/wsl), showWindow(true/false), shellPath(Git Bash路径), wslDistro(WSL发行版名), scriptSource(content/file)')
     .action(async (title, options) => {
         await initDB();
 
@@ -194,7 +194,7 @@ program.command('update <id>')
     .option('-r, --repeat <interval>', '新的重复周期 (minutely, hourly, daily, weekly, monthly, quarterly, yearly, weekdays)')
     .option('-p, --pin', '置顶待办')
     .option('-u, --unpin', '取消置顶')
-    .option('-a, --action <json>', '提醒时执行的动作。支持三种类型: open(打开文件/程序/URL), command(运行命令), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} / {"type":"command","target":"shutdown /s /t 60"} / {"type":"command","target":"Get-Process","shell":"powershell"} / {"type":"command","target":"ls -la","shell":"gitbash","showWindow":true,"shellPath":"C:\\Program Files\\Git\\bin\\bash.exe"} / {"type":"command","target":"ls","shell":"wsl","wslDistro":"Ubuntu","showWindow":true} / {"type":"close","target":"notepad.exe"}。可选字段: shell(cmd/powershell/gitbash/wsl), showWindow(true/false), shellPath(Git Bash路径), wslDistro(WSL发行版名)。使用 --no-action 清除动作配置')
+    .option('-a, --action <json>', '提醒时执行的动作。支持四种类型: open(打开文件/程序/URL), command(运行命令), script(运行脚本), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} / {"type":"command","target":"shutdown /s /t 60","shell":"cmd"} / {"type":"command","target":"Get-Process","shell":"powershell","showWindow":true} / {"type":"script","target":"echo hello\npause","shell":"cmd","scriptSource":"content","showWindow":true} / {"type":"script","target":"C:\\scripts\\test.bat","shell":"cmd","scriptSource":"file"} / {"type":"script","target":"Get-Process\nStop-Service -Name spooler","shell":"powershell","scriptSource":"content"} / {"type":"script","target":"ls -la\necho done","shell":"gitbash","scriptSource":"content","showWindow":true} / {"type":"script","target":"df -h","shell":"wsl","wslDistro":"Ubuntu","scriptSource":"content"} / {"type":"close","target":"notepad.exe"}。可选字段: shell(cmd/powershell/gitbash/wsl), showWindow(true/false), shellPath(Git Bash路径), wslDistro(WSL发行版名), scriptSource(content/file)。使用 --no-action 清除动作配置')
     .action(async (id, options) => {
         await initDB();
         const todo = dataAccess.getTodoById(id);
@@ -251,9 +251,9 @@ program.command('show <id>')
         if (todo.action) {
             try {
                 const a = typeof todo.action === 'string' ? JSON.parse(todo.action) : todo.action;
-                const labels = { open: '打开', command: '命令', close: '关闭' };
+                const labels = { open: '打开', command: '命令', script: '脚本', close: '关闭' };
                 const shellLabels = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash', wsl: 'WSL' };
-                let actionStr = `${labels[a.type] || a.type} → ${a.target}`;
+                let actionStr = `${labels[a.type] || a.type} → ${a.target.slice(0, 60)}${a.target.length > 60 ? '...' : ''}`;
                 if (a.shell) actionStr += ` [${shellLabels[a.shell] || a.shell}]`;
                 if (a.showWindow) actionStr += ' (新窗口)';
                 if (a.shellPath) actionStr += ` 路径:${a.shellPath}`;

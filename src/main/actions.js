@@ -11,12 +11,74 @@ const { shell } = require('electron');
 const { exec } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const crypto = require('crypto');
 const { logger } = require('../../logger');
 
 /**
  * 支持的命令行环境
  */
 const SHELL_LABELS = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash', wsl: 'WSL' };
+
+/**
+ * 各 Shell 环境对应的脚本文件扩展名
+ */
+const SCRIPT_EXTENSIONS = { cmd: '.bat', powershell: '.ps1', gitbash: '.sh', wsl: '.sh' };
+
+/**
+ * 将 Windows 路径转换为 WSL 路径
+ * C:\Users\test\script.sh → /mnt/c/Users/test/script.sh
+ */
+function windowsToWslPath(winPath) {
+    const match = winPath.match(/^([A-Za-z]):[\\/](.*)/);
+    if (!match) return winPath;
+    return `/mnt/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}`;
+}
+
+/**
+ * 创建临时脚本文件
+ * @param {string} content - 脚本内容
+ * @param {string} extension - 文件扩展名（如 .bat .ps1 .sh）
+ * @returns {string} 临时文件的完整路径
+ */
+function createTempScript(content, extension) {
+    const tmpDir = os.tmpdir();
+    const filename = `timeclock_${crypto.randomBytes(8).toString('hex')}${extension}`;
+    const filePath = path.join(tmpDir, filename);
+    fs.writeFileSync(filePath, content, 'utf8');
+    return filePath;
+}
+
+/**
+ * 构建脚本执行命令
+ * 根据Shell环境、是否开窗、脚本路径，生成实际要执行的命令字符串
+ * @returns {string|null} 命令字符串，无法构建则返回 null
+ */
+function buildScriptExecCmd(shellType, scriptPath, showWindow, action) {
+    if (shellType === 'powershell') {
+        return showWindow
+            ? `start "" powershell -NoExit -File "${scriptPath}"`
+            : `powershell -NoProfile -File "${scriptPath}"`;
+    } else if (shellType === 'gitbash') {
+        const bashPath = action.shellPath?.trim() || findGitBashPath();
+        if (!bashPath) return null;
+        // bash 用 source 执行脚本内容，exec bash 保持窗口交互
+        return showWindow
+            ? `start "" "${bashPath}" --login -i -c "source '${scriptPath.replace(/\\/g, '/')}' && exec bash"`
+            : `"${bashPath}" --login -i "${scriptPath}"`;
+    } else if (shellType === 'wsl') {
+        const wslPath = windowsToWslPath(scriptPath);
+        const distroFlag = action.wslDistro ? `-d ${action.wslDistro} ` : '';
+        return showWindow
+            ? `start "" wsl ${distroFlag}bash -c "source '${wslPath}' && exec bash"`
+            : `wsl ${distroFlag}bash "${wslPath}"`;
+    } else {
+        // 默认 CMD
+        return showWindow
+            ? `start "" cmd /k "${scriptPath}"`
+            : `cmd /c "${scriptPath}"`;
+    }
+}
 
 /**
  * 查找 Git Bash 可执行文件路径
@@ -161,6 +223,73 @@ async function executeTodoAction(todo) {
                     logger.info('已关闭进程', { procName });
                 }
             });
+            break;
+        }
+
+        case 'script': {
+            const shellType = action.shell || 'cmd';
+            const shellLabel = SHELL_LABELS[shellType] || shellType;
+            const scriptSource = action.scriptSource || 'content';
+            let scriptPath = null;
+            let isTempFile = false;
+
+            if (scriptSource === 'file') {
+                // 文件模式：target 是脚本文件路径
+                scriptPath = action.target.trim();
+                if (!fs.existsSync(scriptPath)) {
+                    logger.error('脚本文件不存在', { scriptPath, shell: shellLabel });
+                    break;
+                }
+            } else {
+                // 内容模式：target 是脚本内容，写入临时文件
+                const content = action.target;
+                const ext = SCRIPT_EXTENSIONS[shellType] || '.txt';
+                try {
+                    scriptPath = createTempScript(content, ext);
+                    isTempFile = true;
+                    logger.info('已创建临时脚本文件', { scriptPath, shell: shellLabel });
+                } catch (err) {
+                    logger.error('创建临时脚本文件失败', { error: err.message, shell: shellLabel });
+                    break;
+                }
+            }
+
+            const execCmd = buildScriptExecCmd(shellType, scriptPath, action.showWindow, action);
+            if (!execCmd) {
+                logger.error('未找到 Git Bash，请在待办动作配置中手动指定 bash.exe 路径', { scriptPath, shell: shellLabel });
+                if (isTempFile) { try { fs.unlinkSync(scriptPath); } catch {} }
+                break;
+            }
+
+            const execOpts = action.showWindow ? {} : { timeout: 30000 };
+
+            exec(execCmd, execOpts, (error, stdout, stderr) => {
+                if (error) {
+                    logger.error(
+                        action.showWindow ? '打开脚本窗口失败' : '执行脚本失败',
+                        { scriptPath, shell: shellLabel, error: error.message }
+                    );
+                } else {
+                    logger.info(
+                        action.showWindow ? '已在新窗口中执行脚本' : '脚本执行成功',
+                        { scriptPath, shell: shellLabel, ...(action.showWindow ? {} : { stdout: stdout?.slice(0, 200) }) }
+                    );
+                }
+                if (!action.showWindow && stderr) {
+                    logger.warn('脚本执行有 stderr 输出', { scriptPath, shell: shellLabel, stderr: stderr?.slice(0, 200) });
+                }
+                // 后台模式执行完毕后清理临时文件
+                if (isTempFile && !action.showWindow) {
+                    try { fs.unlinkSync(scriptPath); } catch {}
+                }
+            });
+
+            // 窗口模式延迟清理临时文件（60秒后，等窗口使用完毕）
+            if (isTempFile && action.showWindow) {
+                setTimeout(() => {
+                    try { fs.unlinkSync(scriptPath); } catch {}
+                }, 60000);
+            }
             break;
         }
 
