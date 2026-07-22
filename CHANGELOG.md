@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.0.17](https://github.com/panydom/time-clock/compare/v0.0.16...v0.0.17) (2026-07-22)
+
+
+### Features
+
+* 测试执行命令成功提示调整 ([9e492a4](https://github.com/panydom/time-clock/commit/9e492a416a9bab3bff080fada03309f5f982f36b))
+* 更新readme ([9c818b1](https://github.com/panydom/time-clock/commit/9c818b1b7afe8e7c3250786f0dc3af95b416d406))
+* 添加cli说明 ([ed3f340](https://github.com/panydom/time-clock/commit/ed3f340ea0cafbf642d452dd7b3a076392fb2b93))
+* 添加wsl支持 ([9f6c27e](https://github.com/panydom/time-clock/commit/9f6c27e2ce6ca547089f8f137358925be0c3b549))
+* 支持选择执行环境，git bash自定义路径 ([830144f](https://github.com/panydom/time-clock/commit/830144fa4461c2ca4f76c2ce62410038d4d8199a))
+* 支持运行脚本 ([6b61fe4](https://github.com/panydom/time-clock/commit/6b61fe40051eba9b8d2b9f495a2de9bb1fac988b))
+* git bash持久化路径 ([18f20fa](https://github.com/panydom/time-clock/commit/18f20fad67f893fa983f1ae884288928d48d04a3))
+* github速率调整 ([c2bcd80](https://github.com/panydom/time-clock/commit/c2bcd80f267d5c5d19ae108b298ed58a8501040d))
+
 ### [0.0.16](https://github.com/panydom/time-clock/compare/v0.0.15...v0.0.16) (2026-07-21)
 
 
