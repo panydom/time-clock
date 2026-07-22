@@ -6,6 +6,7 @@
  */
 
 const { ipcMain, dialog } = require('electron');
+const { execFile } = require('child_process');
 const { logger } = require('../../../logger');
 const { state } = require('../state');
 const { executeTodoAction } = require('../actions');
@@ -55,6 +56,39 @@ function register() {
         } catch (error) {
             logger.error('文件选择对话框失败', { error: error.message });
             return { canceled: true, error: error.message };
+        }
+    });
+}
+
+    /**
+     * 获取已安装的 WSL 发行版列表
+     * 通过 wsl.exe --list --quiet 获取
+     */
+    ipcMain.handle('get-wsl-distros', async () => {
+        try {
+            return await new Promise((resolve) => {
+                execFile('wsl.exe', ['--list', '--quiet'], {
+                    encoding: 'utf16le',
+                    timeout: 5000,
+                    windowsHide: true
+                }, (error, stdout) => {
+                    if (error) {
+                        // WSL 未安装或未配置
+                        resolve({ success: false, distros: [] });
+                        return;
+                    }
+                    // 移除 BOM 和 null 字符，解析发行版列表
+                    const distros = stdout
+                        .replace(/^\uFEFF/, '')
+                        .split('\n')
+                        .map(d => d.trim().replace(/\0/g, ''))
+                        .filter(d => d.length > 0);
+                    resolve({ success: true, distros });
+                });
+            });
+        } catch (error) {
+            logger.error('获取 WSL 发行版列表失败', { error: error.message });
+            return { success: false, distros: [] };
         }
     });
 }

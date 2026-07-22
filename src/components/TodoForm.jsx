@@ -12,7 +12,7 @@ const ACTION_TYPES = [
     // { value: 'close', label: '关闭进程', icon: '🛑' },
 ];
 
-const SHELL_LABELS = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash' };
+const SHELL_LABELS = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash', wsl: 'WSL' };
 
 export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
     const isEdit = !!initialTodo;
@@ -31,9 +31,26 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
     const [actionShowWindow, setActionShowWindow] = useState(false);
     const [actionShell, setActionShell] = useState('cmd');
     const [actionShellPath, setActionShellPath] = useState('');
+    const [actionWslDistro, setActionWslDistro] = useState('');
+    const [wslDistros, setWslDistros] = useState([]);
+    const [wslDistrosLoading, setWslDistrosLoading] = useState(false);
 
     // 已安装软件列表弹窗状态
     const [softwarePickerVisible, setSoftwarePickerVisible] = useState(false);
+
+    // 加载 WSL 发行版列表（选择 WSL 环境时触发）
+    useEffect(() => {
+        if (actionShell !== 'wsl' || wslDistros.length > 0 || wslDistrosLoading) return;
+        setWslDistrosLoading(true);
+        window.electron?.getWslDistros?.()
+            .then(result => {
+                if (result?.success && result.distros?.length > 0) {
+                    setWslDistros(result.distros);
+                }
+            })
+            .catch(() => {})
+            .finally(() => setWslDistrosLoading(false));
+    }, [actionShell]);
 
     // 自动清除动作提示消息
     useEffect(() => {
@@ -56,6 +73,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
             setActionShowWindow(false);
             setActionShell('cmd');
             setActionShellPath('');
+            setActionWslDistro('');
             setError(null);
             setLoading(false);
         }
@@ -80,6 +98,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                     setActionShowWindow(!!action.showWindow);
                     setActionShell(action.shell || 'cmd');
                     setActionShellPath(action.shellPath || '');
+                    setActionWslDistro(action.wslDistro || '');
                 } else {
                     setActionEnabled(false);
                 }
@@ -93,6 +112,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
             setActionShowWindow(false);
             setActionShell('cmd');
             setActionShellPath('');
+            setActionWslDistro('');
         }
         setError(null);
         setActionMessage(null);
@@ -121,6 +141,9 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
             }
             if (actionShell === 'gitbash' && actionShellPath.trim()) {
                 config.shellPath = actionShellPath.trim();
+            }
+            if (actionShell === 'wsl' && actionWslDistro.trim()) {
+                config.wslDistro = actionWslDistro.trim();
             }
         }
         return JSON.stringify(config);
@@ -238,6 +261,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                 setActionShowWindow(false);
                 setActionShell('cmd');
                 setActionShellPath('');
+                setActionWslDistro('');
             } else {
                 // 父组件会处理具体的错误信息
                 setError('添加失败，请检查输入信息');
@@ -409,6 +433,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                                             <option value="cmd">CMD</option>
                                             <option value="powershell">PowerShell</option>
                                             <option value="gitbash">Git Bash</option>
+                                            <option value="wsl">WSL</option>
                                         </select>
                                     </div>
                                     <label className="action-checkbox-row">
@@ -438,6 +463,26 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                                     >
                                         📁
                                     </button>
+                                </div>
+                            )}
+
+                            {actionType === 'command' && actionShell === 'wsl' && (
+                                <div className="action-shellpath-row">
+                                    <span className="action-shell-label">发行版</span>
+                                    <select
+                                        className="action-shell-dropdown"
+                                        value={actionWslDistro}
+                                        onChange={(e) => setActionWslDistro(e.target.value)}
+                                        disabled={wslDistrosLoading}
+                                    >
+                                        <option value="">默认发行版</option>
+                                        {wslDistros.map(d => (
+                                            <option key={d} value={d}>{d}</option>
+                                        ))}
+                                    </select>
+                                    {wslDistros.length === 0 && !wslDistrosLoading && (
+                                        <span className="action-shellpath-hint">未检测到 WSL 发行版</span>
+                                    )}
                                 </div>
                             )}
 

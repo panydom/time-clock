@@ -16,7 +16,7 @@ const { logger } = require('../../logger');
 /**
  * 支持的命令行环境
  */
-const SHELL_LABELS = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash' };
+const SHELL_LABELS = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash', wsl: 'WSL' };
 
 /**
  * 查找 Git Bash 可执行文件路径
@@ -117,6 +117,12 @@ async function executeTodoAction(todo) {
                 execCmd = action.showWindow
                     ? `start "" "${bashPath}" --login -i -c "${cmd}; exec bash"`
                     : `"${bashPath}" --login -i -c "${cmd}"`;
+            } else if (shellType === 'wsl') {
+                // WSL: wsl.exe 在系统路径中，可选指定发行版
+                const distroFlag = action.wslDistro ? `-d ${action.wslDistro} ` : '';
+                execCmd = action.showWindow
+                    ? `start "" wsl ${distroFlag}bash -c "${cmd}; exec bash"`
+                    : `wsl ${distroFlag}bash -c "${cmd}"`;
             } else {
                 // 默认 CMD
                 execCmd = action.showWindow

@@ -408,6 +408,12 @@
   box-shadow: var(--shadow-sm);
 }
 
+.action-shellpath-hint {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  margin-left: 0.3rem;
+}
+
 /* 命令行窗口选项勾选框 */
 .action-checkbox-row {
   display: flex;

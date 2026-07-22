@@ -74,6 +74,8 @@ contextBridge.exposeInMainWorld('electron', {
     testAction: (action) => ipcRenderer.invoke('test-action', action),
     // 定时动作：打开文件选择对话框
     selectActionFile: (filterName) => ipcRenderer.invoke('select-action-file', filterName),
+    // 获取 WSL 发行版列表
+    getWslDistros: () => ipcRenderer.invoke('get-wsl-distros'),
     // 获取已安装软件列表
     getInstalledSoftware: () => ipcRenderer.invoke('get-installed-software'),
     // 切换开发者工具
