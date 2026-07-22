@@ -9,7 +9,33 @@
 
 const { shell } = require('electron');
 const { exec } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 const { logger } = require('../../logger');
+
+/**
+ * 支持的命令行环境
+ */
+const SHELL_LABELS = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash' };
+
+/**
+ * 查找 Git Bash 可执行文件路径
+ * 按常见安装路径依次检测
+ * @returns {string|null} bash.exe 的完整路径，未找到则返回 null
+ */
+function findGitBashPath() {
+    const candidates = [
+        'C:\\Program Files\\Git\\bin\\bash.exe',
+        'C:\\Program Files (x86)\\Git\\bin\\bash.exe',
+        path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Git', 'bin', 'bash.exe'),
+    ];
+    for (const p of candidates) {
+        try {
+            if (fs.existsSync(p)) return p;
+        } catch { /* 忽略权限/路径错误 */ }
+    }
+    return null;
+}
 
 /**
  * 执行待办事项配置的定时动作
@@ -71,28 +97,52 @@ async function executeTodoAction(todo) {
 
         case 'command': {
             const cmd = action.target.trim();
-            if (action.showWindow) {
-                // 在可见的命令行窗口中执行，使用 /k 保持窗口打开以便查看输出
-                exec(`start "" cmd /k "${cmd}"`, (error) => {
-                    if (error) {
-                        logger.error('打开命令行窗口失败', { cmd, error: error.message });
-                    } else {
-                        logger.info('已在新命令行窗口中执行命令', { cmd });
-                    }
-                });
+            const shellType = action.shell || 'cmd';
+            const shellLabel = SHELL_LABELS[shellType] || shellType;
+
+            // 根据环境类型和是否开窗，构建实际要执行的命令字符串
+            let execCmd;
+
+            if (shellType === 'powershell') {
+                execCmd = action.showWindow
+                    ? `start "" powershell -NoExit -Command "${cmd}"`
+                    : `powershell -NoProfile -Command "${cmd}"`;
+            } else if (shellType === 'gitbash') {
+                // 优先使用用户手动指定的路径，否则自动检测
+                const bashPath = action.shellPath?.trim() || findGitBashPath();
+                if (!bashPath) {
+                    logger.error('未找到 Git Bash，请在待办动作配置中手动指定 bash.exe 路径', { cmd, shell: shellLabel });
+                    break;
+                }
+                execCmd = action.showWindow
+                    ? `start "" "${bashPath}" --login -i -c "${cmd}; exec bash"`
+                    : `"${bashPath}" --login -i -c "${cmd}"`;
             } else {
-                // 后台静默执行，30秒超时
-                exec(cmd, { timeout: 30000 }, (error, stdout, stderr) => {
-                    if (error) {
-                        logger.error('执行命令失败', { cmd, error: error.message });
-                    } else {
-                        logger.info('命令执行成功', { cmd, stdout: stdout?.slice(0, 200) });
-                    }
-                    if (stderr) {
-                        logger.warn('命令执行有 stderr 输出', { cmd, stderr: stderr?.slice(0, 200) });
-                    }
-                });
+                // 默认 CMD
+                execCmd = action.showWindow
+                    ? `start "" cmd /k "${cmd}"`
+                    : cmd;
             }
+
+            // 开窗模式不设超时（由用户手动关闭窗口），后台模式设 30 秒超时
+            const execOpts = action.showWindow ? {} : { timeout: 30000 };
+
+            exec(execCmd, execOpts, (error, stdout, stderr) => {
+                if (error) {
+                    logger.error(
+                        action.showWindow ? '打开命令行窗口失败' : '执行命令失败',
+                        { cmd, shell: shellLabel, error: error.message }
+                    );
+                } else {
+                    logger.info(
+                        action.showWindow ? '已在新窗口中执行命令' : '命令执行成功',
+                        { cmd, shell: shellLabel, ...(action.showWindow ? {} : { stdout: stdout?.slice(0, 200) }) }
+                    );
+                }
+                if (!action.showWindow && stderr) {
+                    logger.warn('命令执行有 stderr 输出', { cmd, shell: shellLabel, stderr: stderr?.slice(0, 200) });
+                }
+            });
             break;
         }
 

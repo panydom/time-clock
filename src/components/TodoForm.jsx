@@ -12,6 +12,8 @@ const ACTION_TYPES = [
     // { value: 'close', label: '关闭进程', icon: '🛑' },
 ];
 
+const SHELL_LABELS = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash' };
+
 export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
     const isEdit = !!initialTodo;
     const [title, setTitle] = useState('');
@@ -27,6 +29,8 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
     const [actionTesting, setActionTesting] = useState(false);
     const [actionMessage, setActionMessage] = useState(null);
     const [actionShowWindow, setActionShowWindow] = useState(false);
+    const [actionShell, setActionShell] = useState('cmd');
+    const [actionShellPath, setActionShellPath] = useState('');
 
     // 已安装软件列表弹窗状态
     const [softwarePickerVisible, setSoftwarePickerVisible] = useState(false);
@@ -50,6 +54,8 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
             setActionTesting(false);
             setActionMessage(null);
             setActionShowWindow(false);
+            setActionShell('cmd');
+            setActionShellPath('');
             setError(null);
             setLoading(false);
         }
@@ -72,6 +78,8 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                     setActionType(action.type);
                     setActionTarget(action.target);
                     setActionShowWindow(!!action.showWindow);
+                    setActionShell(action.shell || 'cmd');
+                    setActionShellPath(action.shellPath || '');
                 } else {
                     setActionEnabled(false);
                 }
@@ -83,6 +91,8 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
             setActionType('open');
             setActionTarget('');
             setActionShowWindow(false);
+            setActionShell('cmd');
+            setActionShellPath('');
         }
         setError(null);
         setActionMessage(null);
@@ -104,8 +114,14 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
     const buildActionConfig = () => {
         if (!actionEnabled || !actionTarget.trim()) return null;
         const config = { type: actionType, target: actionTarget.trim() };
-        if (actionType === 'command' && actionShowWindow) {
-            config.showWindow = true;
+        if (actionType === 'command') {
+            config.shell = actionShell;
+            if (actionShowWindow) {
+                config.showWindow = true;
+            }
+            if (actionShell === 'gitbash' && actionShellPath.trim()) {
+                config.shellPath = actionShellPath.trim();
+            }
         }
         return JSON.stringify(config);
     };
@@ -127,6 +143,21 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
 
     const handleSoftwareSelect = (filePath) => {
         setActionTarget(filePath);
+    };
+
+    const handleSelectShellPath = async () => {
+        try {
+            if (!window.electron?.selectActionFile) {
+                showActionMsg('warning', '文件选择功能仅适用于桌面应用');
+                return;
+            }
+            const result = await window.electron.selectActionFile('选择 Shell 可执行文件');
+            if (result && !result.canceled && result.filePath) {
+                setActionShellPath(result.filePath);
+            }
+        } catch (err) {
+            console.error('选择 Shell 路径失败:', err);
+        }
     };
 
     const handleTestAction = async () => {
@@ -205,6 +236,8 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                 setActionType('open');
                 setActionTarget('');
                 setActionShowWindow(false);
+                setActionShell('cmd');
+                setActionShellPath('');
             } else {
                 // 父组件会处理具体的错误信息
                 setError('添加失败，请检查输入信息');
@@ -359,20 +392,53 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
                             <div className="action-hint">
                                 {actionType === 'open' && '⏰ 提醒时会打开此文件、程序或网址'}
                                 {actionType === 'command' && (actionShowWindow
-                                    ? '⏰ 提醒时会打开命令行窗口执行该命令（窗口保持打开）'
-                                    : '⏰ 提醒时会运行该命令（后台执行，30秒超时）')}
+                                    ? `⏰ 提醒时会打开${SHELL_LABELS[actionShell] || actionShell}窗口执行该命令（窗口保持打开）`
+                                    : `⏰ 提醒时会在${SHELL_LABELS[actionShell] || actionShell}中运行该命令（后台执行，30秒超时）`)}
                                 {actionType === 'close' && '⏰ 提醒时会强制关闭该进程'}
                             </div>
 
                             {actionType === 'command' && (
-                                <label className="action-checkbox-row">
+                                <div className="action-options-row">
+                                    <div className="action-shell-select">
+                                        <span className="action-shell-label">环境</span>
+                                        <select
+                                            className="action-shell-dropdown"
+                                            value={actionShell}
+                                            onChange={(e) => setActionShell(e.target.value)}
+                                        >
+                                            <option value="cmd">CMD</option>
+                                            <option value="powershell">PowerShell</option>
+                                            <option value="gitbash">Git Bash</option>
+                                        </select>
+                                    </div>
+                                    <label className="action-checkbox-row">
+                                        <input
+                                            type="checkbox"
+                                            checked={actionShowWindow}
+                                            onChange={(e) => setActionShowWindow(e.target.checked)}
+                                        />
+                                        <span>在新窗口中执行（可查看输出）</span>
+                                    </label>
+                                </div>
+                            )}
+
+                            {actionType === 'command' && actionShell === 'gitbash' && (
+                                <div className="action-shellpath-row">
                                     <input
-                                        type="checkbox"
-                                        checked={actionShowWindow}
-                                        onChange={(e) => setActionShowWindow(e.target.checked)}
+                                        className="action-shellpath-input"
+                                        value={actionShellPath}
+                                        onChange={(e) => setActionShellPath(e.target.value)}
+                                        placeholder="bash.exe 路径（留空则自动检测）"
                                     />
-                                    <span>在命令行窗口中执行（可查看输出）</span>
-                                </label>
+                                    <button
+                                        type="button"
+                                        className="action-shellpath-btn"
+                                        onClick={handleSelectShellPath}
+                                        title="浏览选择 bash.exe"
+                                    >
+                                        📁
+                                    </button>
+                                </div>
                             )}
 
                             {actionMessage && (

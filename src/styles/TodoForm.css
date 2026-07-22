@@ -314,12 +314,105 @@
   line-height: 1.4;
 }
 
+/* 命令行环境选择 + 窗口选项行 */
+.action-options-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.3rem;
+  flex-wrap: wrap;
+}
+
+.action-shell-select {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.action-shell-label {
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.action-shell-dropdown {
+  font-size: 0.78rem;
+  font-family: inherit;
+  padding: 2px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.action-shell-dropdown:hover {
+  border-color: var(--color-accent);
+}
+
+.action-shell-dropdown:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-subtle);
+}
+
+/* Git Bash 路径选择行 */
+.action-shellpath-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.25rem 0.3rem;
+}
+
+.action-shellpath-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.action-shellpath-input:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-subtle);
+}
+
+.action-shellpath-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 30px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  transition: all 0.2s ease;
+  padding: 0;
+  line-height: 1;
+}
+
+.action-shellpath-btn:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-accent);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
 /* 命令行窗口选项勾选框 */
 .action-checkbox-row {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.25rem 0.3rem;
   font-size: 0.78rem;
   color: var(--color-text-secondary);
   cursor: pointer;

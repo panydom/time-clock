@@ -38,10 +38,10 @@ function register() {
      * 打开系统文件选择对话框，选择任意文件
      * （默认显示所有文件，也可筛选可执行文件）
      */
-    ipcMain.handle('select-action-file', async () => {
+    ipcMain.handle('select-action-file', async (event, title) => {
         try {
             const result = await dialog.showOpenDialog(state.mainWindow, {
-                title: '选择要打开的文件',
+                title: title || '选择要打开的文件',
                 properties: ['openFile'],
                 filters: [
                     { name: '所有文件', extensions: ['*'] },
