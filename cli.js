@@ -70,7 +70,13 @@ program.command('list')
                 try {
                     const a = typeof todo.action === 'string' ? JSON.parse(todo.action) : todo.action;
                     const labels = { open: '打开', command: '命令', close: '关闭' };
-                    console.log(`   动作: ${labels[a.type] || a.type} → ${a.target}`);
+                    const shellLabels = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash', wsl: 'WSL' };
+                    let actionStr = `${labels[a.type] || a.type} → ${a.target}`;
+                    if (a.shell) actionStr += ` [${shellLabels[a.shell] || a.shell}]`;
+                    if (a.showWindow) actionStr += ' (窗口)';
+                    if (a.shellPath) actionStr += ` 路径:${a.shellPath}`;
+                    if (a.wslDistro) actionStr += ` 发行版:${a.wslDistro}`;
+                    console.log(`   动作: ${actionStr}`);
                 } catch {
                     console.log(`   动作: 已配置（解析失败）`);
                 }
@@ -86,7 +92,7 @@ program.command('add <title>')
     .option('-t, --time <time>', '提醒时间 (格式: YYYY-MM-DD HH:mm 或 "tomorrow 9:00" 或 YYYY-MM-DDTHH:mm)')
     .option('-r, --repeat <interval>', '重复周期 (minutely, hourly, daily, weekly, monthly, quarterly, yearly, weekdays)')
     .option('-p, --pin', '置顶待办')
-    .option('-a, --action <json>', '提醒时执行的动作。支持三种类型: open(打开文件/程序/URL), command(运行命令), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} (打开程序) / {"type":"open","target":"https://www.example.com"} (打开网址) / {"type":"command","target":"shutdown /s /t 60"} (运行命令) / {"type":"close","target":"notepad.exe"} (关闭进程)')
+    .option('-a, --action <json>', '提醒时执行的动作。支持三种类型: open(打开文件/程序/URL), command(运行命令), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} / {"type":"command","target":"shutdown /s /t 60"} / {"type":"command","target":"Get-Process","shell":"powershell"} / {"type":"command","target":"ls -la","shell":"gitbash","showWindow":true,"shellPath":"C:\\Program Files\\Git\\bin\\bash.exe"} / {"type":"command","target":"ls","shell":"wsl","wslDistro":"Ubuntu","showWindow":true} / {"type":"close","target":"notepad.exe"}。可选字段: shell(cmd/powershell/gitbash/wsl), showWindow(true/false), shellPath(Git Bash路径), wslDistro(WSL发行版名)')
     .action(async (title, options) => {
         await initDB();
 
@@ -188,7 +194,7 @@ program.command('update <id>')
     .option('-r, --repeat <interval>', '新的重复周期 (minutely, hourly, daily, weekly, monthly, quarterly, yearly, weekdays)')
     .option('-p, --pin', '置顶待办')
     .option('-u, --unpin', '取消置顶')
-    .option('-a, --action <json>', '提醒时执行的动作。支持三种类型: open(打开文件/程序/URL), command(运行命令), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} (打开程序) / {"type":"open","target":"https://www.example.com"} (打开网址) / {"type":"command","target":"shutdown /s /t 60"} (运行命令) / {"type":"close","target":"notepad.exe"} (关闭进程)。使用 --no-action 清除动作配置')
+    .option('-a, --action <json>', '提醒时执行的动作。支持三种类型: open(打开文件/程序/URL), command(运行命令), close(关闭进程)。JSON示例: {"type":"open","target":"notepad.exe"} / {"type":"command","target":"shutdown /s /t 60"} / {"type":"command","target":"Get-Process","shell":"powershell"} / {"type":"command","target":"ls -la","shell":"gitbash","showWindow":true,"shellPath":"C:\\Program Files\\Git\\bin\\bash.exe"} / {"type":"command","target":"ls","shell":"wsl","wslDistro":"Ubuntu","showWindow":true} / {"type":"close","target":"notepad.exe"}。可选字段: shell(cmd/powershell/gitbash/wsl), showWindow(true/false), shellPath(Git Bash路径), wslDistro(WSL发行版名)。使用 --no-action 清除动作配置')
     .action(async (id, options) => {
         await initDB();
         const todo = dataAccess.getTodoById(id);
@@ -246,7 +252,13 @@ program.command('show <id>')
             try {
                 const a = typeof todo.action === 'string' ? JSON.parse(todo.action) : todo.action;
                 const labels = { open: '打开', command: '命令', close: '关闭' };
-                console.log(`  定时动作:    ${labels[a.type] || a.type} → ${a.target}`);
+                const shellLabels = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash', wsl: 'WSL' };
+                let actionStr = `${labels[a.type] || a.type} → ${a.target}`;
+                if (a.shell) actionStr += ` [${shellLabels[a.shell] || a.shell}]`;
+                if (a.showWindow) actionStr += ' (新窗口)';
+                if (a.shellPath) actionStr += ` 路径:${a.shellPath}`;
+                if (a.wslDistro) actionStr += ` 发行版:${a.wslDistro}`;
+                console.log(`  定时动作:    ${actionStr}`);
             } catch {
                 console.log(`  定时动作:    已配置（解析失败）`);
             }
