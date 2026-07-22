@@ -8,6 +8,7 @@
 const { ipcMain, dialog } = require('electron');
 const { execFile } = require('child_process');
 const { logger } = require('../../../logger');
+const dataAccess = require('../../../data-access');
 const { state } = require('../state');
 const { executeTodoAction } = require('../actions');
 
@@ -58,7 +59,6 @@ function register() {
             return { canceled: true, error: error.message };
         }
     });
-}
 
     /**
      * 获取已安装的 WSL 发行版列表
@@ -73,11 +73,9 @@ function register() {
                     windowsHide: true
                 }, (error, stdout) => {
                     if (error) {
-                        // WSL 未安装或未配置
                         resolve({ success: false, distros: [] });
                         return;
                     }
-                    // 移除 BOM 和 null 字符，解析发行版列表
                     const distros = stdout
                         .replace(/^\uFEFF/, '')
                         .split('\n')
@@ -89,6 +87,37 @@ function register() {
         } catch (error) {
             logger.error('获取 WSL 发行版列表失败', { error: error.message });
             return { success: false, distros: [] };
+        }
+    });
+
+    /**
+     * 获取 Shell 偏好设置（如 Git Bash 的 bash.exe 路径）
+     * 存储在 preferences 表中，key 为 'shell_preferences'
+     */
+    ipcMain.handle('get-shell-preference', async () => {
+        try {
+            const stored = await dataAccess.getPreference('shell_preferences');
+            return { success: true, data: stored || {} };
+        } catch (error) {
+            logger.error('获取 Shell 偏好设置失败', { error: error.message });
+            return { success: false, data: {} };
+        }
+    });
+
+    /**
+     * 保存 Shell 偏好设置
+     * 接收 { key, value }，合并到现有设置中
+     */
+    ipcMain.handle('set-shell-preference', async (event, { key, value }) => {
+        try {
+            const stored = (await dataAccess.getPreference('shell_preferences')) || {};
+            stored[key] = value;
+            await dataAccess.updatePreference('shell_preferences', stored);
+            logger.info('已保存 Shell 偏好设置', { key });
+            return { success: true };
+        } catch (error) {
+            logger.error('保存 Shell 偏好设置失败', { error: error.message });
+            return { success: false };
         }
     });
 }

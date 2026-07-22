@@ -31,6 +31,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
     const [actionShowWindow, setActionShowWindow] = useState(false);
     const [actionShell, setActionShell] = useState('cmd');
     const [actionShellPath, setActionShellPath] = useState('');
+    const [savedShellPath, setSavedShellPath] = useState('');
     const [actionWslDistro, setActionWslDistro] = useState('');
     const [wslDistros, setWslDistros] = useState([]);
     const [wslDistrosLoading, setWslDistrosLoading] = useState(false);
@@ -51,6 +52,17 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
             .catch(() => {})
             .finally(() => setWslDistrosLoading(false));
     }, [actionShell]);
+
+    // 加载持久化的 Shell 路径（组件挂载时执行一次）
+    useEffect(() => {
+        window.electron?.getShellPreference?.()
+            .then(result => {
+                if (result?.success && result.data?.gitbashPath) {
+                    setSavedShellPath(result.data.gitbashPath);
+                }
+            })
+            .catch(() => {});
+    }, []);
 
     // 自动清除动作提示消息
     useEffect(() => {
@@ -141,6 +153,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
             }
             if (actionShell === 'gitbash' && actionShellPath.trim()) {
                 config.shellPath = actionShellPath.trim();
+                window.electron?.setShellPreference?.('gitbashPath', actionShellPath.trim());
             }
             if (actionShell === 'wsl' && actionWslDistro.trim()) {
                 config.wslDistro = actionWslDistro.trim();
@@ -177,6 +190,7 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
             const result = await window.electron.selectActionFile('选择 Shell 可执行文件');
             if (result && !result.canceled && result.filePath) {
                 setActionShellPath(result.filePath);
+                window.electron?.setShellPreference?.('gitbashPath', result.filePath);
             }
         } catch (err) {
             console.error('选择 Shell 路径失败:', err);
@@ -432,7 +446,13 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToas
                                         <select
                                             className="action-shell-dropdown"
                                             value={actionShell}
-                                            onChange={(e) => setActionShell(e.target.value)}
+                                            onChange={(e) => {
+                                                const newShell = e.target.value;
+                                                setActionShell(newShell);
+                                                if (newShell === 'gitbash' && !actionShellPath && savedShellPath) {
+                                                    setActionShellPath(savedShellPath);
+                                                }
+                                            }}
                                         >
                                             <option value="cmd">CMD</option>
                                             <option value="powershell">PowerShell</option>

@@ -76,6 +76,9 @@ contextBridge.exposeInMainWorld('electron', {
     selectActionFile: (filterName) => ipcRenderer.invoke('select-action-file', filterName),
     // 获取 WSL 发行版列表
     getWslDistros: () => ipcRenderer.invoke('get-wsl-distros'),
+    // Shell 偏好设置（持久化 Git Bash 路径等）
+    getShellPreference: () => ipcRenderer.invoke('get-shell-preference'),
+    setShellPreference: (key, value) => ipcRenderer.invoke('set-shell-preference', { key, value }),
     // 获取已安装软件列表
     getInstalledSoftware: () => ipcRenderer.invoke('get-installed-software'),
     // 切换开发者工具
