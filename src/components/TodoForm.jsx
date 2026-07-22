@@ -14,7 +14,7 @@ const ACTION_TYPES = [
 
 const SHELL_LABELS = { cmd: 'CMD', powershell: 'PowerShell', gitbash: 'Git Bash', wsl: 'WSL' };
 
-export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
+export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger, onToast }) {
     const isEdit = !!initialTodo;
     const [title, setTitle] = useState('');
     const [reminderTime, setReminderTime] = useState(null);
@@ -197,7 +197,11 @@ export function TodoForm({ onSubmit, onUpdate, initialTodo, resetTrigger }) {
             const action = buildActionConfig();
             const result = await window.electron.testAction(action);
             if (result && result.success) {
-                showActionMsg('success', '动作测试已触发，请查看效果');
+                if (onToast) {
+                    onToast({ type: 'success', message: '动作测试已触发，请查看效果' });
+                } else {
+                    showActionMsg('success', '动作测试已触发，请查看效果');
+                }
             } else {
                 showActionMsg('error', `测试失败: ${result?.error || '未知错误'}`);
             }

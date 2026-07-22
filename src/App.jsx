@@ -517,6 +517,7 @@ const handleCancelCreate = () => {
                 <TodoForm 
                     key={`todo-form-${createModalVisible}`}
                     onSubmit={handleCreateFromModal} 
+                    onToast={(t) => setToast(t)}
                 />
             </Modal>
 
@@ -537,6 +538,7 @@ const handleCancelCreate = () => {
                         key={`todo-form-edit-${editingTodo?.id}-${editModalVisible}`}
                         initialTodo={editingTodo}
                         onUpdate={handleUpdateFromModal}
+                        onToast={(t) => setToast(t)}
                     />
                 )}
             </Modal>
