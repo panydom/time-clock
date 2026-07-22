@@ -120,9 +120,17 @@ app.whenReady().then(async () => {
     state.updateService = new UpdateService({
         repo: 'panydom/time-clock',
         checkInterval: 24 * 60 * 60 * 1000, // 24小时
-        autoDownload: false // 默认不自动下载
+        autoDownload: false, // 默认不自动下载
+        // 可选：从环境变量读取 GitHub Token 以提高速率限制
+        // 如果没有配置 Token，仍可正常工作，但速率限制为 60 次/小时
+        token: process.env.GITHUB_TOKEN || null,
+        minCheckInterval: 5 * 60 * 1000 // 最小检查间隔 5 分钟
     });
-    logger.info('更新服务已初始化');
+    logger.info('更新服务已初始化', {
+        repo: 'panydom/time-clock',
+        hasToken: !!process.env.GITHUB_TOKEN,
+        minCheckInterval: '5分钟'
+    });
 
     // 注册所有 IPC 处理器
     registerAll();

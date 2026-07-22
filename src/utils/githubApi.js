@@ -12,6 +12,13 @@ class GitHubApi {
         this.baseUrl = 'https://api.github.com';
         this.timeout = options.timeout || 10000;
         this.userAgent = options.userAgent || 'TimeClock-Updater';
+        // 可选：GitHub Token，认证后速率限制从 60/h 提升至 5000/h
+        this.token = options.token || null;
+
+        // 简易内存缓存：避免短时间内重复请求同一端点
+        // { path: { data, timestamp } }
+        this._cache = new Map();
+        this._cacheTTL = options.cacheTTL || 5 * 60 * 1000; // 默认 5 分钟
     }
 
     /**
@@ -20,16 +27,30 @@ class GitHubApi {
      */
     request(path, options = {}) {
         return new Promise((resolve, reject) => {
+            // 检查缓存
+            const cacheKey = path;
+            const cached = this._cache.get(cacheKey);
+            if (cached && Date.now() - cached.timestamp < this._cacheTTL) {
+                logger.debug('GitHub API 使用缓存', { path, cachedAt: new Date(cached.timestamp) });
+                return resolve(cached.data);
+            }
+
             const url = `${this.baseUrl}${path}`;
+            const headers = {
+                'User-Agent': this.userAgent,
+                'Accept': 'application/vnd.github.v3+json',
+                ...options.headers
+            };
+            // 添加认证 Token（如果有）
+            if (this.token) {
+                headers['Authorization'] = `token ${this.token}`;
+            }
+
             const requestOptions = {
                 hostname: 'api.github.com',
                 path,
                 method: options.method || 'GET',
-                headers: {
-                    'User-Agent': this.userAgent,
-                    'Accept': 'application/vnd.github.v3+json',
-                    ...options.headers
-                },
+                headers,
                 timeout: this.timeout
             };
 
@@ -37,20 +58,41 @@ class GitHubApi {
 
             const req = https.request(requestOptions, (res) => {
                 let data = '';
-                
+
                 res.on('data', (chunk) => {
                     data += chunk;
                 });
-                
+
                 res.on('end', () => {
                     if (res.statusCode >= 200 && res.statusCode < 300) {
                         try {
                             const result = JSON.parse(data);
+                            // 缓存成功响应
+                            this._cache.set(cacheKey, { data: result, timestamp: Date.now() });
                             resolve(result);
                         } catch (error) {
                             reject(new Error(`解析响应失败: ${error.message}`));
                         }
                     } else {
+                        // 识别速率限制错误
+                        const isRateLimit = res.statusCode === 403 || res.statusCode === 429;
+                        if (isRateLimit) {
+                            try {
+                                const errorData = JSON.parse(data);
+                                const remaining = res.headers['x-ratelimit-remaining'];
+                                const reset = res.headers['x-ratelimit-reset'];
+                                const resetTime = reset ? new Date(parseInt(reset, 10) * 1000).toLocaleString('zh-CN') : '未知';
+                                logger.warn('GitHub API 速率限制', {
+                                    remaining,
+                                    resetTime,
+                                    message: errorData.message
+                                });
+                                reject(new Error(`API 速率限制: 剩余 ${remaining} 次, 重置时间 ${resetTime}`));
+                                return;
+                            } catch {
+                                // JSON 解析失败，走通用逻辑
+                            }
+                        }
                         reject(new Error(`请求失败: ${res.statusCode} - ${data}`));
                     }
                 });
@@ -76,22 +118,24 @@ class GitHubApi {
      */
     async getLatestRelease() {
         try {
-            const releases = await this.request(`/repos/${this.repo}/releases`);
-            
-            if (!Array.isArray(releases) || releases.length === 0) {
-                logger.warn('未找到任何 Release');
-                return null;
+            // 使用 /releases/latest 端点直接获取最新版本，避免获取全部列表
+            const release = await this.request(`/repos/${this.repo}/releases/latest`);
+
+            // 如果最新版本是预发布版本，则获取全部列表寻找最新的稳定版本
+            if (release.prerelease) {
+                logger.info('最新版本为预发布版本，查找最新稳定版本');
+                const releases = await this.request(`/repos/${this.repo}/releases`);
+                if (!Array.isArray(releases) || releases.length === 0) {
+                    return null;
+                }
+                const stableReleases = releases.filter(r => !r.prerelease);
+                if (stableReleases.length === 0) {
+                    return null;
+                }
+                return stableReleases[0];
             }
 
-            // 过滤掉预发布版本，返回最新的稳定版本
-            const stableReleases = releases.filter(release => !release.prerelease);
-            
-            if (stableReleases.length === 0) {
-                logger.warn('未找到稳定版本 Release');
-                return null;
-            }
-
-            return stableReleases[0];
+            return release;
         } catch (error) {
             logger.error('获取最新 Release 失败', { error: error.message });
             throw error;

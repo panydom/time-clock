@@ -70,7 +70,7 @@ export const useUpdateChecker = () => {
     }, []);
 
     // 自动定时检查更新（静默）
-    // 生产环境每30分钟检查一次，开发环境每1分钟检查一次便于调试
+    // 生产环境每30分钟检查一次，开发环境每5分钟检查一次便于调试
     // checkForUpdates 已通过 useCallback 稳定化，此 effect 仅在挂载时执行一次
     useEffect(() => {
         let timer = null;
@@ -88,7 +88,7 @@ export const useUpdateChecker = () => {
 
         // 根据环境决定检查间隔
         const PROD_INTERVAL = 30 * 60 * 1000; // 30分钟
-        const DEV_INTERVAL = 1 * 60 * 1000;   // 1分钟
+        const DEV_INTERVAL = 5 * 60 * 1000;   // 5分钟（从 1 分钟降低，避免速率限制）
 
         if (window.electron?.isDev) {
             window.electron.isDev()

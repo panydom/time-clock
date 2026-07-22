@@ -17,21 +17,26 @@ class UpdateService {
         this.checkInterval = options.checkInterval || 24 * 60 * 60 * 1000; // 24小时
         this.autoDownload = options.autoDownload !== false;
         this.userPreferences = options.userPreferences || {};
-        
-        this.githubApi = new GitHubApi(this.repo);
+        // 最小检查间隔：防止短时间内重复请求
+        this.minCheckInterval = options.minCheckInterval || 5 * 60 * 1000; // 默认 5 分钟
+
+        this.githubApi = new GitHubApi(this.repo, {
+            token: options.token || null,
+            cacheTTL: options.cacheTTL || 5 * 60 * 1000
+        });
         this.downloadManager = new DownloadManager({
             timeout:60 * 1000
         });
         this.updateChecker = null;
         this.isChecking = false;
         this.lastCheckTime = null;
-        
+
         // 更新状态
         this.updateInfo = null;
         this.isUpdateAvailable = false;
         this.downloadProgress = 0;
         this.isDownloading = false;
-        
+
         logger.info('UpdateService 初始化完成', { repo: this.repo });
     }
 
@@ -67,6 +72,14 @@ class UpdateService {
      * @returns {Promise<Object>} 更新信息
      */
     async checkForUpdates(silent = false) {
+        // 节流：如果上次检查时间未过最小间隔，直接返回上次结果
+        if (this.lastCheckTime && Date.now() - this.lastCheckTime.getTime() < this.minCheckInterval) {
+            const timeSinceLast = Date.now() - this.lastCheckTime.getTime();
+            const remainingTime = Math.ceil((this.minCheckInterval - timeSinceLast) / 1000);
+            logger.debug('检查更新被节流', { lastCheck: this.lastCheckTime, remainingTime: `${remainingTime}s` });
+            return this.updateInfo;
+        }
+
         // 如果正在检查，等待当前检查完成
         if (this.isChecking) {
             logger.debug('更新检查正在进行中，等待完成');
@@ -156,7 +169,7 @@ class UpdateService {
 
             // 通知渲染进程
             this.notifyUpdateAvailable(updateInfo);
-            
+
             // 如果设置了自动下载，开始下载
             if (this.autoDownload && this.userPreferences.autoDownload !== false) {
                 logger.info('开始自动下载更新');
@@ -164,19 +177,40 @@ class UpdateService {
             }
             logger.info('更新检查完成', { updateInfo });
             return updateInfo;
-            
+
         } catch (error) {
-            logger.error('检查更新失败', { error: error.message });
-            
+            // 识别速率限制错误，静默模式下降级为警告，不抛出
+            const isRateLimitError = error.message.includes('速率限制') || error.message.includes('rate limit');
+            if (isRateLimitError) {
+                logger.warn('更新检查因速率限制失败', { error: error.message });
+                if (!silent) {
+                    this.notifyUpdateResult({
+                        hasUpdate: false,
+                        error: true,
+                        message: 'API 请求频率限制，请稍后再试'
+                    });
+                }
+                // 静默模式不抛出错误，避免频繁报错
+                if (silent) {
+                    this.isChecking = false;
+                    return null;
+                }
+            } else {
+                logger.error('检查更新失败', { error: error.message });
+            }
+
             if (!silent) {
-                this.notifyUpdateResult({ 
-                    hasUpdate: false, 
-                    error: true, 
-                    message: '检查更新失败: ' + error.message 
+                this.notifyUpdateResult({
+                    hasUpdate: false,
+                    error: true,
+                    message: '检查更新失败: ' + error.message
                 });
             }
-            
-            throw error;
+
+            // 非速率限制错误才抛出
+            if (!isRateLimitError) {
+                throw error;
+            }
         } finally {
             this.isChecking = false;
         }
